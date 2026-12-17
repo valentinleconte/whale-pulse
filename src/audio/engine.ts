@@ -1,0 +1,86 @@
+import * as Tone from 'tone';
+import { MAX_VOICES, MIN_BPM } from '../config';
+import { biasToScale, DORIAN, eventToNote, quantizeBurst } from './mapping';
+import type { Bias, WhaleEvent } from '../types';
+
+/**
+ * The sound of the piece:
+ * - a heartbeat on every quarter note — its tempo IS the whales' pace;
+ * - a drone (root + fifth + a third that turns major/minor with the whales' bias),
+ *   whose filter breathes once per bar;
+ * - one note per whale trade, quantized to 16th notes, at most MAX_VOICES per 16th;
+ * - a deep hit for each liquidation.
+ */
+export class AudioEngine {
+  private scale = DORIAN;
+  private buffer: WhaleEvent[] = [];
+  private nodes: { dispose(): unknown }[] = [];
+  private keys!: Tone.PolySynth;
+  private perc!: Tone.MembraneSynth;
+  private third!: Tone.FatOscillator;
+  private transport = Tone.getTransport();
+
+  async start(): Promise<void> {
+    await Tone.start();
+    const limiter = new Tone.Limiter(-3).toDestination();
+    const reverb = new Tone.Reverb({ decay: 6, wet: 0.35 }).connect(limiter);
+
+    // drone
+    const droneFilter = new Tone.Filter(300, 'lowpass').connect(reverb);
+    const droneGain = new Tone.Gain(0.12).connect(droneFilter);
+    const root = new Tone.FatOscillator('C2', 'sawtooth', 20).connect(droneGain).start();
+    const fifth = new Tone.FatOscillator('G2', 'sawtooth', 20).connect(droneGain).start();
+    this.third = new Tone.FatOscillator('Eb3', 'triangle', 10).connect(droneGain).start();
+    const lfo = new Tone.LFO({ frequency: '1m', min: 180, max: 900 }).connect(droneFilter.frequency).start();
+
+    // trades
+    this.keys = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: 'triangle' },
+      envelope: { attack: 0.005, decay: 0.3, sustain: 0.1, release: 1.2 },
+      volume: -10,
+    }).connect(reverb);
+    this.keys.maxPolyphony = MAX_VOICES * 4;
+    this.perc = new Tone.MembraneSynth({ octaves: 6, pitchDecay: 0.08, envelope: { attack: 0.001, decay: 1.2, sustain: 0 }, volume: -4 }).connect(reverb);
+
+    // heartbeat
+    const heart = new Tone.MembraneSynth({ octaves: 2, pitchDecay: 0.03, envelope: { attack: 0.001, decay: 0.25, sustain: 0 }, volume: -16 }).connect(limiter);
+    const beat = new Tone.Loop((time) => heart.triggerAttackRelease('A1', '16n', time, 0.6), '4n').start(0);
+    const flush = new Tone.Loop((time) => this.flush(time), '16n').start(0);
+
+    this.nodes.push(limiter, reverb, droneFilter, droneGain, root, fifth, this.third, lfo, this.keys, this.perc, heart, beat, flush);
+    this.transport.bpm.value = MIN_BPM;
+    this.transport.start();
+  }
+
+  setPace(bpm: number): void {
+    this.transport.bpm.rampTo(bpm, 2);
+  }
+
+  setBias(b: Bias): void {
+    this.scale = biasToScale(b.ratio);
+    // major third when whales lean long, minor third otherwise
+    this.third.frequency.rampTo(b.ratio > 0.15 ? 'E3' : 'Eb3', 3);
+  }
+
+  play(e: WhaleEvent): void {
+    this.buffer.push(e);
+  }
+
+  private flush(time: number) {
+    if (!this.buffer.length) return;
+    const [voices] = quantizeBurst(this.buffer.map((e) => ({ ...e, time: 0 })), 1, MAX_VOICES);
+    this.buffer = [];
+    voices.forEach((e, i) => {
+      const n = eventToNote(e, this.scale);
+      const t = time + i * 0.012; // tiny strum so simultaneous notes don't phase
+      if (n.kind === 'perc') this.perc.triggerAttackRelease('C1', '2n', t, n.velocity);
+      else this.keys.triggerAttackRelease(n.note, '8n', t, n.velocity);
+    });
+  }
+
+  dispose(): void {
+    this.transport.stop();
+    this.nodes.forEach((n) => n.dispose());
+    this.nodes = [];
+  }
+}
