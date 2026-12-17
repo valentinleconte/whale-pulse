@@ -58,3 +58,12 @@ describe('fillsToEvents', () => {
     expect(evs.find((e) => e.whales[0] === W2)!.isLiquidation).toBe(false);
   });
 });
+
+describe('replayStart', () => {
+  it('starts one minute before the first event, never before the day', async () => {
+    const { replayStart } = await import('../src/sources/replay');
+    expect(replayStart({ ...file, events: [ev(5 * 60_000)] })).toBe(4 * 60_000);
+    expect(replayStart({ ...file, events: [ev(10_000)] })).toBe(0);
+    expect(replayStart({ ...file, events: [] })).toBe(0);
+  });
+});

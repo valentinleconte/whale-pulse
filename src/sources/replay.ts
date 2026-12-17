@@ -8,6 +8,12 @@ export interface ReplayFile {
 
 const TICK_MS = 50;
 
+/** Skip the silent start of the day: begin one (simulated) minute before the first whale trade. */
+export function replayStart(file: ReplayFile): number {
+  const first = file.events[0]?.time;
+  return first === undefined ? file.meta.startTime : Math.max(file.meta.startTime, first - 60_000);
+}
+
 /**
  * Plays a recorded day back at `speed`× real time. Bias is approximated from the
  * whales' net size accumulated during the replay (positions before the day are unknown).
@@ -19,11 +25,12 @@ export function createReplaySource(file: ReplayFile, speed: number, deps: { now?
     start(h) {
       h.onStatus('replay');
       const t0 = now();
+      const from = replayStart(file);
       let i = 0;
       const net = new Map<string, number>();
       let lastBias = 0;
       const tick = () => {
-        const simTime = file.meta.startTime + (now() - t0) * speed;
+        const simTime = from + (now() - t0) * speed;
         let px = 0;
         while (i < file.events.length && file.events[i].time <= simTime) {
           const e = file.events[i++];

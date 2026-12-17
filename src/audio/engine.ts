@@ -52,6 +52,11 @@ export class AudioEngine {
     this.transport.start();
   }
 
+  /** For debugging / the README's "measured" section. */
+  state() {
+    return { context: Tone.getContext().state, transport: this.transport.state, bpm: Math.round(this.transport.bpm.value), scale: this.scale.join(' ') };
+  }
+
   setPace(bpm: number): void {
     this.transport.bpm.rampTo(bpm, 2);
   }
