@@ -1,0 +1,122 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { createLiveSource, nextBackoffMs } from '../src/sources/live';
+import { BIAS_POLL_MS } from '../src/config';
+import type { Whale, WhaleEvent, Bias, SourceStatus } from '../src/types';
+
+const W1 = '0x' + 'a'.repeat(40);
+const X = '0x' + '1'.repeat(40);
+const whales: Whale[] = [{ address: W1, label: 'w1', accountValue: 1e7, rank: 1 }];
+
+class FakeWS {
+  static last: FakeWS;
+  static count = 0;
+  sent: string[] = [];
+  onopen?: () => void;
+  onmessage?: (m: { data: string }) => void;
+  onclose?: () => void;
+  onerror?: () => void;
+  constructor(public url: string) { FakeWS.last = this; FakeWS.count++; }
+  send(s: string) { this.sent.push(s); }
+  close() { this.onclose?.(); }
+}
+
+function rec() {
+  const r = { events: [] as WhaleEvent[], prices: [] as number[], bias: [] as Bias[], status: [] as SourceStatus[] };
+  return { r, h: { onEvent: (e: WhaleEvent) => r.events.push(e), onPrice: (p: number) => r.prices.push(p), onBias: (b: Bias) => r.bias.push(b), onStatus: (s: SourceStatus) => r.status.push(s) } };
+}
+
+const chState = (szi: string, liq = '40000') => ({ assetPositions: szi === '0' ? [] : [{ position: { coin: 'BTC', szi, entryPx: '45000', liquidationPx: liq } }] });
+
+let positions: Record<string, unknown>;
+const fetchFn = vi.fn(async (_u: string, init: { body: string }) => {
+  const b = JSON.parse(init.body);
+  return { ok: true, json: async () => positions[b.user] } as Response;
+}) as unknown as typeof fetch;
+
+beforeEach(() => { vi.useFakeTimers(); FakeWS.count = 0; positions = { [W1]: chState('0') }; });
+afterEach(() => vi.useRealTimers());
+
+const start = () => {
+  const { r, h } = rec();
+  const src = createLiveSource(whales, { WebSocketCtor: FakeWS as unknown as typeof WebSocket, fetchFn, now: () => Date.now() });
+  src.start(h);
+  return { r, src };
+};
+const trades = (data: object[]) => FakeWS.last.onmessage!({ data: JSON.stringify({ channel: 'trades', data }) });
+const tr = (o: object) => ({ coin: 'BTC', side: 'B', px: '45000', sz: '1', time: 1, hash: 'h', tid: 1, users: [X, X], ...o });
+
+describe('live source', () => {
+  it('subscribes to BTC trades on open', () => {
+    const { r } = start();
+    expect(r.status[0]).toBe('connecting');
+    FakeWS.last.onopen!();
+    expect(JSON.parse(FakeWS.last.sent[0])).toEqual({ method: 'subscribe', subscription: { type: 'trades', coin: 'BTC' } });
+    expect(r.status.at(-1)).toBe('live');
+  });
+
+  it('emits onEvent for a whale trade and onPrice for every trade', () => {
+    const { r } = start();
+    FakeWS.last.onopen!();
+    trades([tr({ users: [W1, X] }), tr({ px: '45010' })]);
+    expect(r.events).toHaveLength(1);
+    expect(r.events[0].whales).toEqual([W1]);
+    expect(r.prices).toEqual([45000, 45010]);
+  });
+
+  it("on close, reports 'reconnecting' and reconnects after nextBackoffMs(0)", async () => {
+    const { r } = start();
+    FakeWS.last.onopen!();
+    FakeWS.last.close();
+    expect(r.status.at(-1)).toBe('reconnecting');
+    expect(FakeWS.count).toBe(1);
+    await vi.advanceTimersByTimeAsync(nextBackoffMs(0));
+    expect(FakeWS.count).toBe(2);
+  });
+
+  it('does not reconnect after stop()', async () => {
+    const { src } = start();
+    src.stop();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeWS.count).toBe(1);
+  });
+
+  it('nextBackoffMs grows and caps at 30s', () => {
+    expect(nextBackoffMs(0)).toBe(1000);
+    expect(nextBackoffMs(2)).toBe(4000);
+    expect(nextBackoffMs(10)).toBe(30_000);
+  });
+
+  it('polls clearinghouseState every BIAS_POLL_MS and emits onBias', async () => {
+    positions[W1] = chState('2');
+    const { r } = start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(r.bias).toHaveLength(1);
+    expect(r.bias[0].ratio).toBe(1);
+    await vi.advanceTimersByTimeAsync(BIAS_POLL_MS);
+    expect(r.bias).toHaveLength(2);
+  });
+
+  it('flags a liquidation when a position vanishes near its liquidation price', async () => {
+    positions[W1] = chState('2', '44800');
+    const { r } = start();
+    FakeWS.last.onopen!();
+    await vi.advanceTimersByTimeAsync(0);
+    trades([tr({ px: '44850' })]);
+    positions[W1] = chState('0');
+    await vi.advanceTimersByTimeAsync(BIAS_POLL_MS);
+    const liq = r.events.filter((e) => e.isLiquidation);
+    expect(liq).toHaveLength(1);
+    expect(liq[0]).toMatchObject({ side: 'sell', whales: [W1], sz: 2 });
+  });
+
+  it('does not flag a normal close far from the liquidation price', async () => {
+    positions[W1] = chState('2', '30000');
+    const { r } = start();
+    FakeWS.last.onopen!();
+    await vi.advanceTimersByTimeAsync(0);
+    trades([tr({ px: '45000' })]);
+    positions[W1] = chState('0');
+    await vi.advanceTimersByTimeAsync(BIAS_POLL_MS);
+    expect(r.events.filter((e) => e.isLiquidation)).toHaveLength(0);
+  });
+});

@@ -1,0 +1,106 @@
+import { BIAS_POLL_MS, HL_WS_URL } from '../config';
+import { classifyTrade } from '../engine/classify';
+import { computeBias } from '../engine/bias';
+import { postInfo, type ClearinghouseState } from './hlInfo';
+import type { EventSource, SourceHandlers, Whale, WsTrade } from '../types';
+
+export function nextBackoffMs(attempt: number): number {
+  return Math.min(1000 * 2 ** attempt, 30_000);
+}
+
+interface Deps {
+  WebSocketCtor?: typeof WebSocket;
+  fetchFn?: typeof fetch;
+  now?: () => number;
+}
+
+interface Pos { szi: number; entryPx: number; liqPx: number | null }
+
+const POLL_BATCH = 10;
+const LIQ_PROXIMITY = 0.01; // within 1% of the last-known liquidation price
+
+/** Live BTC whale activity from Hyperliquid's public WebSocket + periodic position polls. */
+export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource {
+  const WS = deps.WebSocketCtor ?? WebSocket;
+  const fetchFn = deps.fetchFn ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+  const now = deps.now ?? Date.now;
+  const whaleSet = new Set(whales.map((w) => w.address.toLowerCase()));
+
+  let h: SourceHandlers;
+  let ws: WebSocket | null = null;
+  let stopped = false;
+  let attempt = 0;
+  let lastPx = 0;
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  let pollTimer: ReturnType<typeof setInterval> | undefined;
+  const prev = new Map<string, Pos>();
+
+  function connect() {
+    ws = new WS(HL_WS_URL);
+    ws.onopen = () => {
+      attempt = 0;
+      ws!.send(JSON.stringify({ method: 'subscribe', subscription: { type: 'trades', coin: 'BTC' } }));
+      h.onStatus('live');
+    };
+    ws.onmessage = (m: MessageEvent) => {
+      const msg = JSON.parse(String(m.data));
+      if (msg.channel !== 'trades') return;
+      for (const t of msg.data as WsTrade[]) {
+        lastPx = Number(t.px);
+        h.onPrice(lastPx);
+        const e = classifyTrade(t, whaleSet);
+        if (e) h.onEvent(e);
+      }
+    };
+    ws.onerror = () => ws?.close();
+    ws.onclose = () => {
+      if (stopped) return;
+      h.onStatus('reconnecting');
+      reconnectTimer = setTimeout(connect, nextBackoffMs(attempt++));
+    };
+  }
+
+  async function fetchPos(address: string): Promise<Pos | null> {
+    const st = await postInfo<ClearinghouseState>({ type: 'clearinghouseState', user: address }, fetchFn);
+    const p = st.assetPositions.find((a) => a.position.coin === 'BTC')?.position;
+    if (!p || Number(p.szi) === 0) return null;
+    return { szi: Number(p.szi), entryPx: Number(p.entryPx), liqPx: p.liquidationPx ? Number(p.liquidationPx) : null };
+  }
+
+  async function poll() {
+    const addrs = [...whaleSet];
+    const current = new Map<string, Pos | null>();
+    for (let i = 0; i < addrs.length; i += POLL_BATCH) {
+      const batch = addrs.slice(i, i + POLL_BATCH);
+      const res = await Promise.allSettled(batch.map(fetchPos));
+      res.forEach((r, j) => { if (r.status === 'fulfilled') current.set(batch[j], r.value); });
+    }
+    if (stopped) return;
+    for (const [addr, pos] of current) {
+      const before = prev.get(addr);
+      if (before && !pos && before.liqPx && lastPx && Math.abs(lastPx - before.liqPx) / before.liqPx <= LIQ_PROXIMITY) {
+        const sz = Math.abs(before.szi);
+        h.onEvent({ time: now(), side: before.szi > 0 ? 'sell' : 'buy', px: lastPx, sz, notional: sz * lastPx, whales: [addr], isLiquidation: true });
+      }
+      if (pos) prev.set(addr, pos); else prev.delete(addr);
+    }
+    h.onBias(computeBias([...prev.values()].map((p) => ({ szi: p.szi, px: lastPx || p.entryPx }))));
+  }
+
+  return {
+    start(handlers) {
+      h = handlers;
+      stopped = false;
+      h.onStatus('connecting');
+      connect();
+      poll().catch(() => {});
+      pollTimer = setInterval(() => poll().catch(() => {}), BIAS_POLL_MS);
+    },
+    stop() {
+      stopped = true;
+      clearTimeout(reconnectTimer);
+      clearInterval(pollTimer);
+      ws?.close();
+    },
+  };
+}
