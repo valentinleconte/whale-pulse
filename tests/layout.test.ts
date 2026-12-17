@@ -1,0 +1,47 @@
+import { describe, it, expect } from 'vitest';
+import { orbitFor } from '../src/visual/layout';
+import { Renderer } from '../src/visual/renderer';
+import type { Whale } from '../src/types';
+
+const whale = (rank: number, address = '0x' + String(rank).padStart(40, '0')): Whale => ({ address, label: 'w', accountValue: 1e7 * (51 - rank), rank });
+const whales = Array.from({ length: 50 }, (_, i) => whale(i + 1));
+
+describe('orbitFor', () => {
+  it('rank 1 has the smallest radius', () => {
+    const r = whales.map((w) => orbitFor(w, 50, 1600, 900).radius);
+    expect(Math.min(...r)).toBe(r[0]);
+  });
+  it('radii stay inside min(w,h)/2', () => {
+    for (const w of whales) expect(orbitFor(w, 50, 1600, 900).radius).toBeLessThanOrEqual(450);
+  });
+  it('same address → same phase', () => {
+    expect(orbitFor(whale(3, '0xabc'), 50, 800, 800).phase).toBe(orbitFor(whale(7, '0xabc'), 50, 800, 800).phase);
+  });
+  it('handles a single whale', () => {
+    expect(Number.isFinite(orbitFor(whale(1), 1, 800, 800).radius)).toBe(true);
+  });
+});
+
+// a 2D context where every method is a no-op and every property accepts writes
+const stubCtx = () =>
+  new Proxy({} as Record<string | symbol, unknown>, {
+    get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })),
+    set: (t, k, v) => ((t[k] = v), true),
+  });
+const stubCanvas = () => ({ width: 800, height: 600, clientWidth: 800, clientHeight: 600, getContext: () => stubCtx() }) as unknown as HTMLCanvasElement;
+
+describe('Renderer', () => {
+  it('anon events and unknown whales never crash; rings are capped and expire', () => {
+    const r = new Renderer(stubCanvas(), whales);
+    r.setPrice(45000);
+    r.setPace(12);
+    r.setStatus('reconnecting');
+    for (let i = 0; i < 1000; i++) {
+      r.onEvent({ time: i, side: i % 2 ? 'buy' : 'sell', px: 45000, sz: 1, notional: 1e6, whales: i % 3 ? ['anon'] : ['0xunknown', whales[0].address], isLiquidation: i % 50 === 0 });
+    }
+    expect(() => r.frame(1000)).not.toThrow();
+    expect(r.ringCount()).toBeLessThanOrEqual(300);
+    r.frame(10_000);
+    expect(r.ringCount()).toBe(0);
+  });
+});
