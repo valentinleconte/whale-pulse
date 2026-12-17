@@ -113,3 +113,21 @@ describe('fillsToEvents — one order, one event', () => {
     expect(evs[0].notional).toBe(202);
   });
 });
+
+describe('replay pause / resume', () => {
+  it('emits nothing while paused and continues where it stopped', async () => {
+    const got: WhaleEvent[] = [];
+    const src = createReplaySource(file, 60, { now: () => Date.now() });
+    src.start({ onEvent: (e) => got.push(e), onStatus() {}, onPrice() {}, onBias() {} });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(got).toHaveLength(1);
+    src.pause!();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(got).toHaveLength(1);
+    src.resume!();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(got).toHaveLength(1); // 0.6 s of play so far → next event (60 s sim) not yet
+    await vi.advanceTimersByTimeAsync(500);
+    expect(got).toHaveLength(2);
+  });
+});

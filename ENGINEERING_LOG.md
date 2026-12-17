@@ -111,3 +111,17 @@ at most 14 per second) plus a faint dot. The whales are still the only notes, an
 against a living background instead of silence. Pure parts (`tickVelocity`, `TickThrottle`) are
 tested; a 10 s browser check gave 203 market trades → 95 ticks, no errors. Live-only: replay files
 don't contain the whole market.
+
+## 8. A replay that was mostly silence
+
+**Symptom (audit, 2026-12-17):** on the 2026-12-04 replay, 18.5 h of the 23.6 h day are gaps of more
+than 10 minutes without a single whale order; the longest is 115 min — nearly two minutes of an empty
+screen even at 60×. The whole day took 142 min at 10×.
+**Root cause:** the replay played the day's clock faithfully. Whales trade in bursts, so a faithful
+clock is mostly waiting.
+**Fix:** `src/engine/replayPlan.ts` rewrites the timeline before playback: any gap longer than
+`REPLAY_MAX_GAP_MS` (2 min of day time) becomes exactly 2 min; each event keeps its real time in
+`realTime`, shown as a UTC clock at the top. 142 → 28 min at 10×, 24 → 4.6 min at 60×. A *busiest
+moment* start (2 min before the densest 10-minute window — 23:04 UTC on that day) is offered for demos.
+Pause / resume shifts the playback origin by the paused span, both in the source and in the pace
+clock, so the pace doesn't jump after a pause (checked in the browser: 0 ms of day time in 2 s paused).

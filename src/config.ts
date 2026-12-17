@@ -14,3 +14,6 @@ export const HL_LEADERBOARD_URL = 'https://stats-data.hyperliquid.xyz/Mainnet/le
 /** Whale selection (see README "How whales are chosen"). */
 export const MIN_ACCOUNT_VALUE = 1_000_000; // USD
 export const MAX_MONTHLY_TURNOVER = 50; // month volume / account value; above = market-maker-like
+
+/** Replay: gaps between whale trades longer than this (on the day's own clock) are shrunk to it. */
+export const REPLAY_MAX_GAP_MS = 120_000;

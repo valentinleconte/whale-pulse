@@ -1,5 +1,6 @@
 import { orbitFor } from './layout';
 import { shortAddress } from '../engine/selectWhales';
+import { displayName, formatPosition } from './names';
 import type { SourceStatus, Whale, WhaleEvent } from '../types';
 
 const BUY = '#3ddc97';
@@ -7,6 +8,8 @@ const SELL = '#ff5c7a';
 const LIQ = '#ffffff';
 const RING_LIFE_MS = 1500;
 const MAX_RINGS = 300;
+const TAG_MIN_NOTIONAL = 250_000; // big trades get the whale's name next to its orb
+const TAG_LIFE_MS = 2500;
 
 interface Ring { x: number; y: number; born: number; maxR: number; color: string; width: number }
 interface Orb { whale: Whale; radius: number; speed: number; size: number; phase: number; flash: number; color: string }
@@ -27,6 +30,11 @@ export class Renderer {
   private note = '';
   private now = 0;
   private liqFlash = -1e9;
+  private hovered: string | null = null;
+  private positions = new Map<string, number>();
+  private tags: { addr: string; born: number; text: string; color: string }[] = [];
+  private clock = '';
+  private paused = false;
   private w = 0;
   private h = 0;
 
@@ -84,7 +92,11 @@ export class Renderer {
     }
     if (this.rings.length > MAX_RINGS) this.rings = this.rings.slice(this.rings.length - MAX_RINGS);
     const first = e.whales[0];
-    const who = first === 'anon' ? 'anon' : (this.orbs.get(first)?.whale.label ?? shortAddress(first));
+    const firstOrb = this.orbs.get(first);
+    const who = first === 'anon' ? 'anon' : firstOrb ? displayName(firstOrb.whale) : shortAddress(first);
+    if (firstOrb && e.notional >= TAG_MIN_NOTIONAL) {
+      this.tags = [...this.tags.filter((t) => t.addr !== first), { addr: first, born: this.now, text: `${who} · ${e.side} ${usd(e.notional)}`, color }].slice(-6);
+    }
     this.recent.unshift(`${e.isLiquidation ? 'LIQ ' : ''}${e.side === 'buy' ? 'BUY ' : 'SELL'} ${usd(e.notional).padStart(7)}  ${who}`);
     this.recent = this.recent.slice(0, 5);
   }
@@ -98,6 +110,29 @@ export class Renderer {
     if (this.drops.length > 200) this.drops = this.drops.slice(-200);
   }
 
+  /** The whale orb under (x, y) in CSS pixels, or null. */
+  orbAt(x: number, y: number): Whale | null {
+    let best: Whale | null = null;
+    let bestD = Infinity;
+    for (const o of this.orbs.values()) {
+      const p = this.posOf(o, this.now);
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d <= Math.max(14, o.size * 2) && d < bestD) {
+        best = o.whale;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  setHover(x: number, y: number): boolean {
+    this.hovered = this.orbAt(x, y)?.address ?? null;
+    return this.hovered !== null;
+  }
+  setPositions(p: Map<string, number>): void { this.positions = new Map(p); }
+  /** Replay: the day's real time being played, e.g. "12:20 UTC". */
+  setClock(text: string): void { this.clock = text; }
+  setPaused(p: boolean): void { this.paused = p; }
   setMarketPace(tradesPerMin: number): void { this.marketPace = tradesPerMin; }
   dropCount(): number { return this.drops.length; }
   setPrice(px: number): void { this.price = px; }
@@ -157,6 +192,28 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
 
+    // names next to whales that just made a big trade
+    ctx.font = '500 11px ui-monospace, monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    this.tags = this.tags.filter((g) => t - g.born < TAG_LIFE_MS);
+    for (const g of this.tags) {
+      const o = this.orbs.get(g.addr);
+      if (!o) continue;
+      const p = this.posOf(o, t);
+      ctx.globalAlpha = Math.min(1, 2 * (1 - (t - g.born) / TAG_LIFE_MS));
+      ctx.fillStyle = g.color;
+      ctx.fillText(g.text, p.x + o.size + 8, p.y);
+    }
+    ctx.globalAlpha = 1;
+
+    // HUD: wiped solid each frame — the field's trails would otherwise ghost changing text
+    ctx.fillStyle = '#000';
+    ctx.fillRect(w / 2 - 110, h / 2 - 24, 220, 64); // price
+    ctx.fillRect(0, h - 76, 330, 76); // pace + market
+    ctx.fillRect(w - 340, h - 28 - 5 * 16, 340, 5 * 16 + 28); // recent trades
+    ctx.fillRect(w / 2 - 260, 14, 520, 42); // status + note
+
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -185,7 +242,46 @@ export class Renderer {
 
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    if (this.status !== 'live') ctx.fillText(this.status === 'replay' ? 'REPLAY' : this.status === 'ended' ? 'REPLAY ENDED — reload to choose another' : `${this.status.toUpperCase()}…`, w / 2, 28);
+    const top = this.paused
+      ? 'PAUSED'
+      : this.status === 'live'
+        ? ''
+        : this.status === 'replay'
+          ? `REPLAY${this.clock ? ` · ${this.clock}` : ''}`
+          : this.status === 'ended'
+            ? 'REPLAY ENDED — open the menu to choose another'
+            : `${this.status.toUpperCase()}…`;
+    if (top) ctx.fillText(top, w / 2, 28);
     if (this.note) ctx.fillText(this.note, w / 2, 46);
+
+    // hover card, drawn last so it sits above everything
+    ctx.textAlign = 'left';
+    const ho = this.hovered ? this.orbs.get(this.hovered) : undefined;
+    if (ho) {
+      const p = this.posOf(ho, t);
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, ho.size * 2 + 4, 0, Math.PI * 2);
+      ctx.stroke();
+      const lines = [
+        displayName(ho.whale),
+        `#${ho.whale.rank} · account ${usd(ho.whale.accountValue)}`,
+        formatPosition(this.positions.get(ho.whale.address)),
+        shortAddress(ho.whale.address),
+      ];
+      const bx = Math.min(p.x + 16, w - 230);
+      const by = Math.min(Math.max(p.y - 36, 8), h - 84);
+      ctx.fillStyle = 'rgba(10,10,10,0.88)';
+      ctx.fillRect(bx, by, 220, 76);
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+      ctx.strokeRect(bx, by, 220, 76);
+      lines.forEach((l, i) => {
+        ctx.fillStyle = i === 0 ? '#ffffff' : 'rgba(255,255,255,0.6)';
+        ctx.font = i === 0 ? '600 13px ui-sans-serif, system-ui, sans-serif' : '500 11px ui-monospace, monospace';
+        ctx.fillText(l, bx + 12, by + 14 + i * 17);
+      });
+    }
+
   }
 }

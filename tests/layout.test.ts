@@ -55,3 +55,15 @@ describe('Renderer market rain', () => {
     expect(r.dropCount()).toBe(0);
   });
 });
+
+describe('Renderer.orbAt', () => {
+  it('finds the whale under the pointer and nothing in empty space', () => {
+    const r = new Renderer(stubCanvas(), whales);
+    r.frame(0);
+    const w = whales[4];
+    const o = orbitFor(w, 50, 800, 600);
+    const x = 400 + Math.cos(o.phase) * o.radius, y = 300 + Math.sin(o.phase) * o.radius;
+    expect(r.orbAt(x + 2, y - 2)?.address).toBe(w.address);
+    expect(r.orbAt(-50, -50)).toBeNull();
+  });
+});

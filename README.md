@@ -42,6 +42,21 @@ The BTC price sits at the centre; rank 1 orbits closest to it.
 **Two modes:** *Live* (the default) and *Replay*, which plays a past day at 10× or 60× — the
 included day is **2026-12-04**, the most volatile day of the past month (22.5 % range).
 
+**In a replay, silences are shrunk.** A whale day is mostly empty: on 2026-12-04, 18.5 h of the
+23.6 h are gaps of more than 10 minutes. Any gap longer than 2 minutes of the day's time
+(`REPLAY_MAX_GAP_MS`) is played as 2 minutes, so the day takes **28 min at 10×** instead of 142, and
+**4.6 min at 60×** instead of 24. The top of the screen shows the real UTC time being played. You
+can also start *from the busiest moment* (`&start=peak`): 2 minutes before the densest 10 minutes
+of the day.
+
+**Controls** (bottom bar, fades when the mouse is still): pause (replay only, `Space`), mute (`M`),
+volume (`↑`/`↓`), back to the menu (`Esc`).
+
+**Who's who.** Hover an orb to see the whale's name, rank, account size and current BTC position.
+The leaderboard names only 3 of the 50; the others get a stable nickname made from their address
+(e.g. *Pale Nautilus*) — a reading aid, not an identity. A trade of $250k or more writes the
+whale's name next to its orb for 2.5 s.
+
 ## How whales are chosen
 
 The obvious approach — the biggest accounts on the leaderboard — picks the wrong people: most of
@@ -104,7 +119,7 @@ flowchart LR
     class LIVE,REPLAY,PACE,AUDIO,VIS web
 ```
 
-Pure logic (trade classification, pace, note mapping, orbit layout) is isolated from I/O and
+Pure logic (trade classification, pace, note mapping, orbit layout, replay plan, nicknames) is isolated from I/O and
 rendering, and that's where the tests are.
 
 ## Technical choices
@@ -148,7 +163,10 @@ not static.
 - **In the browser** (replay at 60×): the audio context runs, the heartbeat moves from 50 to 53 bpm
   as the first trades come in, and the harmony switches from dorian to minor when the whales start
   selling. No console errors in live or replay.
-- **Tests:** 70 Vitest tests, including a real captured feed (`tests/fixtures/ws-trades.json`), a
+- **Replay plan (2026-12-04):** silences shrunk to 2 min take the day from 142 to 28 min at 10×,
+  and from 24 to 4.6 min at 60×. In the browser, pause froze the playback clock (0 ms advanced in
+  2 s, transport paused) and resume carried on at 60× (60 s of day time per second).
+- **Tests:** 84 Vitest tests, including a real captured feed (`tests/fixtures/ws-trades.json`), a
   100-trade burst in one 16th note (capped at 8 voices, total size preserved), reconnection with
   backoff, a socket that goes silent without closing, and liquidation attribution.
 - **Independent review:** a fresh reviewer read the whole branch before release; what it found and
@@ -164,6 +182,10 @@ not static.
   today, not from the replayed day — so very active traders' past days can be out of reach. The
   replay builder pages back from today, detects this, and the page says how many whales are
   incomplete.
+- **The day clock in a replay is real, the spacing isn't.** Once silences are shrunk, the gap you
+  hear between two trades far apart in time is not to scale; the UTC clock at the top stays exact.
+- **Positions in the hover card:** live, they come from the last 60 s poll; in a replay, from the
+  whale's net buying and selling since the replay started (its position before the day is unknown).
 - **Replay bias is approximate.** It's built from the whales' net buying and selling during the day,
   since their positions before midnight aren't in the file.
 - **The market rain is live-only.** Replay files hold the whales' own fills, not every trade on
@@ -193,7 +215,7 @@ src/engine/     classify trades · pace · bias · whale selection · fills → 
 src/sources/    live (WebSocket + position polling) · replay · info API client
 src/audio/      note mapping (pure) · Tone.js engine
 src/visual/     orbit layout (pure) · Canvas renderer
-src/ui/         start screen
+src/ui/         start screen · control bar
 scripts/        build-whales · build-replay · capture-fixture · measure-live
 public/data/    whales.json · replays/
 docs/           design spec and implementation plan

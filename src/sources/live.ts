@@ -95,6 +95,7 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
       }
       if (pos) prev.set(addr, pos); else prev.delete(addr);
     }
+    h.onPositions?.(new Map(whales.map((w) => [w.address, prev.get(w.address)?.szi ?? 0])));
     h.onBias(computeBias([...prev.values()].map((p) => ({ szi: p.szi, px: lastPx || p.entryPx }))));
   }
 

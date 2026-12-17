@@ -21,15 +21,30 @@ export function replayStart(file: ReplayFile): number {
 export function createReplaySource(file: ReplayFile, speed: number, deps: { now?: () => number } = {}): EventSource {
   const now = deps.now ?? Date.now;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let t0 = 0;
+  let pausedAt: number | null = null;
+  let tick = () => {};
   return {
+    pause() {
+      if (pausedAt !== null) return;
+      pausedAt = now();
+      clearTimeout(timer);
+    },
+    resume() {
+      if (pausedAt === null) return;
+      t0 += now() - pausedAt; // the paused span never happened, on the playback clock
+      pausedAt = null;
+      tick();
+    },
     start(h) {
       h.onStatus('replay');
-      const t0 = now();
+      t0 = now();
       const from = replayStart(file);
       let i = 0;
       const net = new Map<string, number>();
       let lastBias = 0;
-      const tick = () => {
+      tick = () => {
+        if (pausedAt !== null) return;
         const simTime = from + (now() - t0) * speed;
         let px = 0;
         while (i < file.events.length && file.events[i].time <= simTime) {
@@ -38,6 +53,7 @@ export function createReplaySource(file: ReplayFile, speed: number, deps: { now?
           px = e.px;
           for (const w of e.whales) net.set(w, (net.get(w) ?? 0) + (e.side === 'buy' ? e.sz : -e.sz));
         }
+        if (px) h.onPositions?.(net);
         if (px) h.onPrice(px);
         if (px && now() - lastBias >= 1000) {
           lastBias = now();

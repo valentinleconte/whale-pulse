@@ -9,3 +9,11 @@ select, button { font: inherit; color: inherit; background: #111; border: 1px so
 button { background: #3ddc97; color: #000; border: 0; padding: 12px 28px; font-weight: 600; cursor: pointer; }
 button:hover { filter: brightness(1.1); }
 small { display: block; margin-top: 18px; color: #666; }
+#controls { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: rgba(12, 12, 12, 0.75); border: 1px solid #222; border-radius: 10px; transition: opacity 0.6s; z-index: 2; }
+#controls.idle { opacity: 0; }
+#controls:hover { opacity: 1; }
+#controls button { background: transparent; color: #ddd; border: 1px solid #333; padding: 4px 10px; font-weight: 500; min-width: 40px; }
+#controls button:hover { border-color: #666; filter: none; }
+#controls input[type='range'] { width: 110px; accent-color: #3ddc97; }
+#stage.pointer { cursor: pointer; }
+.row { flex-wrap: wrap; }

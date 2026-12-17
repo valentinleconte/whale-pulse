@@ -5,6 +5,9 @@ import { createLiveSource } from './sources/live';
 import { createReplaySource, replayStart, type ReplayFile } from './sources/replay';
 import { Renderer } from './visual/renderer';
 import { readParams, showOverlay, type Choice, type ReplayIndexEntry } from './ui/overlay';
+import { showControls } from './ui/controls';
+import { busiestStart, prepareReplay } from './engine/replayPlan';
+import { REPLAY_MAX_GAP_MS } from './config';
 import type { EventSource, Whale } from './types';
 
 async function boot() {
@@ -15,6 +18,8 @@ async function boot() {
 
   const renderer = new Renderer(canvas, whales);
   addEventListener('resize', () => renderer.resize());
+  canvas.addEventListener('mousemove', (e) => canvas.classList.toggle('pointer', renderer.setHover(e.clientX, e.clientY)));
+  canvas.addEventListener('mouseleave', () => renderer.setHover(-1e6, -1e6));
   const loop = (t: number) => {
     renderer.frame(t);
     requestAnimationFrame(loop);
@@ -31,13 +36,21 @@ async function start(c: Choice, whales: Whale[], renderer: Renderer) {
   let source: EventSource;
   // pace is measured on the source's own clock: wall time in live, simulated time in replay
   let clock = () => Date.now();
+  let replayPause: (p: boolean) => void = () => {};
   if (c.mode === 'replay') {
-    const file = (await fetch(`./data/replays/${c.date}.json`).then((r) => r.json())) as ReplayFile;
-    if (file.meta.incomplete.length) renderer.setNote(`history incomplete for ${file.meta.incomplete.length} of ${file.meta.whales} whales on this day`);
+    const raw = (await fetch(`./data/replays/${c.date}.json`).then((r) => r.json())) as ReplayFile;
+    if (raw.meta.incomplete.length) renderer.setNote(`history incomplete for ${raw.meta.incomplete.length} of ${raw.meta.whales} whales on this day`);
+    // play from the busiest moment if asked, with long silences shrunk to REPLAY_MAX_GAP_MS
+    const file = prepareReplay(raw, { from: c.start === 'peak' ? busiestStart(raw.events) : undefined, maxGapMs: REPLAY_MAX_GAP_MS });
     source = createReplaySource(file, c.speed);
-    const t0 = Date.now();
-    // trades per *simulated* minute: the day's real pace, just played faster
-    clock = () => replayStart(file) + (Date.now() - t0) * c.speed;
+    // pace is counted on the playback timeline (silences compressed), the day's pace played faster
+    let t0 = Date.now();
+    let pausedAt: number | null = null;
+    clock = () => replayStart(file) + ((pausedAt ?? Date.now()) - t0) * c.speed;
+    replayPause = (p) => {
+      if (p) pausedAt = Date.now();
+      else if (pausedAt !== null) { t0 += Date.now() - pausedAt; pausedAt = null; }
+    };
   } else {
     source = createLiveSource(whales);
   }
@@ -52,16 +65,33 @@ async function start(c: Choice, whales: Whale[], renderer: Renderer) {
       if (dropThrottle.allow(performance.now())) renderer.onMarketTrade(t.side);
     },
     onEvent: (e) => {
+      if (e.realTime) renderer.setClock(new Date(e.realTime).toISOString().slice(11, 16) + ' UTC');
       pace.push(e);
       audio.play(e);
       renderer.onEvent(e);
     },
     onBias: (b) => audio.setBias(b),
+    onPositions: (p) => renderer.setPositions(p),
     onPrice: (px) => renderer.setPrice(px),
     onStatus: (s) => renderer.setStatus(s),
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { __whalePulse: { audio, pace, clock } });
+  showControls(document.querySelector<HTMLElement>('#controls')!, {
+    canPause: !!source.pause,
+    onPause: (p) => {
+      if (p) source.pause?.();
+      else source.resume?.();
+      replayPause(p);
+      audio.setPaused(p);
+      renderer.setPaused(p);
+    },
+    onVolume: (v) => audio.setVolume(v),
+    onMute: (m) => audio.setMuted(m),
+    onMenu: () => location.reload(), // the URL keeps the current choice, so the menu reopens pre-filled
+  });
+  audio.setVolume(0.8);
+
+  if (import.meta.env.DEV) Object.assign(window, { __whalePulse: { audio, pace, clock, renderer, whales } });
 
   setInterval(() => {
     const tpm = pace.tradesPerMin(clock());

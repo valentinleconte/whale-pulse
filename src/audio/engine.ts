@@ -71,6 +71,22 @@ export class AudioEngine {
     return { context: Tone.getContext().state, transport: this.transport.state, bpm: Math.round(this.transport.bpm.value), scale: this.scale.join(' ') };
   }
 
+  /** 0..1, applied to the master output (with a gentle curve). */
+  setVolume(v: number): void {
+    Tone.getDestination().volume.rampTo(v <= 0 ? -Infinity : 20 * Math.log10(v), 0.1);
+  }
+
+  setMuted(m: boolean): void {
+    Tone.getDestination().mute = m;
+  }
+
+  /** Freezes the beat and the drone's breathing; already-ringing notes fade out naturally. */
+  setPaused(p: boolean): void {
+    if (p) this.transport.pause();
+    else this.transport.start();
+    this.buffer = [];
+  }
+
   setPace(bpm: number): void {
     this.transport.bpm.rampTo(bpm, 2);
   }

@@ -27,6 +27,7 @@ export interface WhaleEvent {
   notional: number;
   whales: string[]; // whale addresses involved, or ['anon']
   isLiquidation: boolean;
+  realTime?: number; // replay with compressed silences: when it really happened
 }
 
 export interface Bias {
@@ -46,6 +47,8 @@ export interface MarketTrade {
 
 export interface SourceHandlers {
   onTrade?(t: MarketTrade): void;
+  /** Whales' current BTC position (signed size), by address. */
+  onPositions?(p: Map<string, number>): void;
   onEvent(e: WhaleEvent): void;
   onBias(b: Bias): void;
   onPrice(px: number): void;
@@ -55,4 +58,7 @@ export interface SourceHandlers {
 export interface EventSource {
   start(h: SourceHandlers): void;
   stop(): void;
+  /** Replay only: live markets don't pause. */
+  pause?(): void;
+  resume?(): void;
 }
