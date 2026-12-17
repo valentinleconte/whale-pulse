@@ -135,7 +135,10 @@ not static.
 - **Replay day 2026-12-04:** 3 335 whale events from 24 of the 50 whales over 273 active minutes —
   median 8 events/min, 95th percentile 31, **peak 216 in one minute**. 0 whales with an incomplete
   history.
-- **Live:** LIVE_NUMBERS
+- **Live, a calm moment (2026-12-17, ~10:55 UTC, 3 min):** 726 BTC trades on the venue, **0** by
+  the 50 whales or ≥ $1 M. That's honest and worth knowing: on a quiet morning the live piece is
+  mostly heartbeat and drone at 50 bpm — which is the point (it breathes), but it's also why the
+  replay mode exists.
 - **In the browser** (replay at 60×): the audio context runs, the heartbeat moves from 50 to 53 bpm
   as the first trades come in, and the harmony switches from dorian to minor when the whales start
   selling. No console errors in live or replay.
