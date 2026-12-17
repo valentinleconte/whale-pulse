@@ -97,3 +97,17 @@ Deferred, judged minor (listed so nothing is hidden): replay bias for whale-vs-w
 such events on 12-04), position polls can overlap under heavy rate limiting, live pace compares
 exchange timestamps with the visitor's clock, a failed data load shows a blank page instead of an
 error, and a live inferred liquidation can double-count with the trades it caused.
+
+## 7. "I always hear the same sound"
+
+**Symptom (first listener, live mode):** a constant heartbeat and drone, nothing else.
+**Root cause:** not a bug, a design gap. On a calm morning the 50 whales simply don't trade: two
+measurements (`scripts/measure-live.ts`) found 726 and 297 BTC trades on the venue and **0** whale
+orders. With no whale activity, the heartbeat sits at 50 bpm and the drone only changes when the
+whales' positions do.
+**Fix:** a *market rain* under the whales. Every BTC trade on the venue becomes a faint
+filtered-noise tick (buys in a high band, sells in a low band, randomly panned, quiet by design,
+at most 14 per second) plus a faint dot. The whales are still the only notes, and they now stand out
+against a living background instead of silence. Pure parts (`tickVelocity`, `TickThrottle`) are
+tested; a 10 s browser check gave 203 market trades → 95 ticks, no errors. Live-only: replay files
+don't contain the whole market.

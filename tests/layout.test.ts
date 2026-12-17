@@ -45,3 +45,13 @@ describe('Renderer', () => {
     expect(r.ringCount()).toBe(0);
   });
 });
+
+describe('Renderer market rain', () => {
+  it('caps and expires drops', () => {
+    const r = new Renderer(stubCanvas(), whales);
+    for (let i = 0; i < 500; i++) r.onMarketTrade(i % 2 ? 'buy' : 'sell');
+    expect(r.dropCount()).toBeLessThanOrEqual(200);
+    r.frame(5000);
+    expect(r.dropCount()).toBe(0);
+  });
+});

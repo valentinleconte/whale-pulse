@@ -37,7 +37,15 @@ export interface Bias {
 
 export type SourceStatus = 'connecting' | 'live' | 'reconnecting' | 'replay' | 'ended';
 
+/** Any BTC trade on the venue (whale or not) — feeds the background texture. */
+export interface MarketTrade {
+  time: number;
+  side: Side; // aggressor side
+  notional: number;
+}
+
 export interface SourceHandlers {
+  onTrade?(t: MarketTrade): void;
   onEvent(e: WhaleEvent): void;
   onBias(b: Bias): void;
   onPrice(px: number): void;

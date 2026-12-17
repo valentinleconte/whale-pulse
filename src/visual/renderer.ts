@@ -21,6 +21,8 @@ export class Renderer {
   private recent: string[] = [];
   private price = 0;
   private pace = 0;
+  private marketPace = 0;
+  private drops: { x: number; y: number; born: number; color: string }[] = [];
   private status: SourceStatus = 'connecting';
   private note = '';
   private now = 0;
@@ -87,6 +89,17 @@ export class Renderer {
     this.recent = this.recent.slice(0, 5);
   }
 
+  /** Market rain: a faint dot somewhere in the field for a (throttled) BTC trade by anyone. */
+  onMarketTrade(side: 'buy' | 'sell'): void {
+    const R = Math.min(this.w, this.h) / 2;
+    const a = Math.random() * Math.PI * 2;
+    const r = R * Math.sqrt(Math.random()) * 0.98;
+    this.drops.push({ x: this.w / 2 + Math.cos(a) * r, y: this.h / 2 + Math.sin(a) * r, born: this.now, color: side === 'buy' ? BUY : SELL });
+    if (this.drops.length > 200) this.drops = this.drops.slice(-200);
+  }
+
+  setMarketPace(tradesPerMin: number): void { this.marketPace = tradesPerMin; }
+  dropCount(): number { return this.drops.length; }
   setPrice(px: number): void { this.price = px; }
   setPace(tradesPerMin: number): void { this.pace = tradesPerMin; }
   setStatus(s: SourceStatus): void { this.status = s; }
@@ -112,6 +125,14 @@ export class Renderer {
       ctx.arc(w / 2, h / 2, o.radius, 0, Math.PI * 2);
       ctx.stroke();
     }
+
+    this.drops = this.drops.filter((d) => t - d.born < 600);
+    for (const d of this.drops) {
+      ctx.globalAlpha = 0.45 * (1 - (t - d.born) / 600);
+      ctx.fillStyle = d.color;
+      ctx.fillRect(d.x - 1, d.y - 1, 2, 2);
+    }
+    ctx.globalAlpha = 1;
 
     this.rings = this.rings.filter((r) => t - r.born < RING_LIFE_MS);
     for (const r of this.rings) {
@@ -147,6 +168,10 @@ export class Renderer {
 
     ctx.textAlign = 'left';
     ctx.fillText(`PACE  ${this.pace.toFixed(0)} whale trades / min`, 24, h - 40);
+    if (this.marketPace) {
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      ctx.fillText(`market  ${this.marketPace.toFixed(0)} BTC trades / min`, 24, h - 58);
+    }
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fillRect(24, h - 28, 160, 3);
     ctx.fillStyle = BUY;

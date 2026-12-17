@@ -35,6 +35,7 @@ measured, every surprise written up in the [engineering log](ENGINEERING_LOG.md)
 | Whales' net **long/short bias** | Harmony: major when they lean long, minor when short, dorian in between — the drone's third follows | — |
 | A whale gets **liquidated** | A deep percussion hit | White flash |
 | A ≥ $1 M trade by anyone else | A note like any whale | A free-floating ring (anonymous whale) |
+| **Every other BTC trade** on the venue (live) | A faint rain of noise ticks — brighter for buys, darker for sells, at most 14 per second | Faint green/red dots; "market … trades/min" bottom-left |
 
 The BTC price sits at the centre; rank 1 orbits closest to it.
 
@@ -140,10 +141,14 @@ not static.
   the 50 whales or ≥ $1 M. That's honest and worth knowing: on a quiet morning the live piece is
   mostly heartbeat and drone at 50 bpm — which is the point (it breathes), but it's also why the
   replay mode exists.
+- **Why the rain exists:** in two live measurements on a calm morning (3 min, then 1 min), there
+  were 726 and 297 BTC trades and **0** whale orders — the piece was a flat heartbeat. With the
+  rain, a 10-second check in the browser gave 203 market trades → 95 audible ticks (bursts
+  thinned to 14/s), no console errors.
 - **In the browser** (replay at 60×): the audio context runs, the heartbeat moves from 50 to 53 bpm
   as the first trades come in, and the harmony switches from dorian to minor when the whales start
   selling. No console errors in live or replay.
-- **Tests:** 65 Vitest tests, including a real captured feed (`tests/fixtures/ws-trades.json`), a
+- **Tests:** 70 Vitest tests, including a real captured feed (`tests/fixtures/ws-trades.json`), a
   100-trade burst in one 16th note (capped at 8 voices, total size preserved), reconnection with
   backoff, a socket that goes silent without closing, and liquidation attribution.
 - **Independent review:** a fresh reviewer read the whole branch before release; what it found and
@@ -161,6 +166,8 @@ not static.
   incomplete.
 - **Replay bias is approximate.** It's built from the whales' net buying and selling during the day,
   since their positions before midnight aren't in the file.
+- **The market rain is live-only.** Replay files hold the whales' own fills, not every trade on
+  the venue, so a replay has no rain.
 - BTC only, for now.
 
 **Not a trading tool.** This describes public activity after the fact. It is not a signal and not

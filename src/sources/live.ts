@@ -61,6 +61,7 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
       for (const t of msg.data as WsTrade[]) {
         lastPx = Number(t.px);
         h.onPrice(lastPx);
+        h.onTrade?.({ time: t.time, side: t.side === 'B' ? 'buy' : 'sell', notional: lastPx * Number(t.sz) });
         const e = classifyTrade(t, whaleSet);
         if (e) kept.push(e);
       }

@@ -1,5 +1,6 @@
 import { AudioEngine } from './audio/engine';
 import { PaceMeter, paceToBpm } from './engine/pace';
+import { TickThrottle } from './audio/texture';
 import { createLiveSource } from './sources/live';
 import { createReplaySource, replayStart, type ReplayFile } from './sources/replay';
 import { Renderer } from './visual/renderer';
@@ -42,7 +43,14 @@ async function start(c: Choice, whales: Whale[], renderer: Renderer) {
   }
 
   const pace = new PaceMeter();
+  const market = new PaceMeter();
+  const dropThrottle = new TickThrottle(20);
   source.start({
+    onTrade: (t) => {
+      market.push({ ...t, time: Date.now(), px: 0, sz: 0, whales: [], isLiquidation: false });
+      audio.tick(t);
+      if (dropThrottle.allow(performance.now())) renderer.onMarketTrade(t.side);
+    },
     onEvent: (e) => {
       pace.push(e);
       audio.play(e);
@@ -59,6 +67,7 @@ async function start(c: Choice, whales: Whale[], renderer: Renderer) {
     const tpm = pace.tradesPerMin(clock());
     audio.setPace(paceToBpm(tpm));
     renderer.setPace(tpm);
+    renderer.setMarketPace(market.tradesPerMin(Date.now()));
   }, 1000);
 }
 

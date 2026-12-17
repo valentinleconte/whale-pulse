@@ -1,7 +1,8 @@
 import * as Tone from 'tone';
 import { MAX_VOICES, MIN_BPM } from '../config';
 import { biasToScale, DORIAN, eventToNote, quantizeBurst } from './mapping';
-import type { Bias, WhaleEvent } from '../types';
+import { TickThrottle, tickVelocity } from './texture';
+import type { Bias, MarketTrade, WhaleEvent } from '../types';
 
 /**
  * The sound of the piece:
@@ -9,7 +10,8 @@ import type { Bias, WhaleEvent } from '../types';
  * - a drone (root + fifth + a third that turns major/minor with the whales' bias),
  *   whose filter breathes once per bar;
  * - one note per whale trade, quantized to 16th notes, at most MAX_VOICES per 16th;
- * - a deep hit for each liquidation.
+ * - a deep hit for each liquidation;
+ * - underneath, a faint rain of noise ticks: every BTC trade on the venue (live only).
  */
 export class AudioEngine {
   private scale = DORIAN;
@@ -18,6 +20,8 @@ export class AudioEngine {
   private keys!: Tone.PolySynth;
   private perc!: Tone.MembraneSynth;
   private third!: Tone.FatOscillator;
+  private rain!: { buy: Tone.NoiseSynth; sell: Tone.NoiseSynth; panner: Tone.Panner };
+  private throttle = new TickThrottle(14);
   private transport = Tone.getTransport();
 
   async start(): Promise<void> {
@@ -42,12 +46,22 @@ export class AudioEngine {
     this.keys.maxPolyphony = 128; // 8 voices per 16th × ~1 s of note+release at up to 140 bpm
     this.perc = new Tone.MembraneSynth({ octaves: 6, pitchDecay: 0.08, envelope: { attack: 0.001, decay: 1.2, sustain: 0 }, volume: -4 }).connect(reverb);
 
+    // market rain: buys a little brighter (high band), sells a little darker (low band)
+    const panner = new Tone.Panner(0).connect(reverb);
+    const mkRain = (freq: number) => {
+      const f = new Tone.Filter({ frequency: freq, type: 'bandpass', Q: 4 }).connect(panner);
+      const n = new Tone.NoiseSynth({ noise: { type: 'pink' }, envelope: { attack: 0.001, decay: 0.035, sustain: 0 }, volume: -20 }).connect(f);
+      this.nodes.push(f);
+      return n;
+    };
+    this.rain = { buy: mkRain(5200), sell: mkRain(1700), panner };
+
     // heartbeat
     const heart = new Tone.MembraneSynth({ octaves: 2, pitchDecay: 0.03, envelope: { attack: 0.001, decay: 0.25, sustain: 0 }, volume: -16 }).connect(limiter);
     const beat = new Tone.Loop((time) => heart.triggerAttackRelease('A1', '16n', time, 0.6), '4n').start(0);
     const flush = new Tone.Loop((time) => this.flush(time), '16n').start(0);
 
-    this.nodes.push(limiter, reverb, droneFilter, droneGain, root, fifth, this.third, lfo, this.keys, this.perc, heart, beat, flush);
+    this.nodes.push(this.rain.buy, this.rain.sell, panner, limiter, reverb, droneFilter, droneGain, root, fifth, this.third, lfo, this.keys, this.perc, heart, beat, flush);
     this.transport.bpm.value = MIN_BPM;
     this.transport.start();
   }
@@ -65,6 +79,18 @@ export class AudioEngine {
     this.scale = biasToScale(b.ratio);
     // major third when whales lean long, minor third otherwise
     this.third.frequency.rampTo(b.ratio > 0.15 ? 'E3' : 'Eb3', 3);
+  }
+
+  /** One BTC trade by anyone → maybe one faint tick (at most 14 per second). */
+  tick(t: MarketTrade): void {
+    if (!this.rain || !this.throttle.allow(performance.now())) return;
+    this.rain.panner.pan.value = Math.random() * 1.6 - 0.8;
+    const synth = t.side === 'buy' ? this.rain.buy : this.rain.sell;
+    try {
+      synth.triggerAttackRelease(0.03, Tone.now(), tickVelocity(t.notional));
+    } catch {
+      /* NoiseSynth is monophonic: a tick landing on the previous one's start time is skipped */
+    }
   }
 
   play(e: WhaleEvent): void {

@@ -148,3 +148,17 @@ describe('live batching', () => {
     expect(r.events[0].sz).toBe(3);
   });
 });
+
+describe('market texture feed', () => {
+  it('reports every BTC trade to onTrade, whale or not', () => {
+    const { h } = rec();
+    const market: { side: string; notional: number }[] = [];
+    const src = createLiveSource(whales, { WebSocketCtor: FakeWS as unknown as typeof WebSocket, fetchFn, now: () => Date.now() });
+    src.start({ ...h, onTrade: (t) => market.push(t) });
+    FakeWS.last.onopen!();
+    trades([tr({ side: 'B', px: '100', sz: '2' }), tr({ side: 'A', users: [W1, X] })]);
+    expect(market).toHaveLength(2);
+    expect(market[0]).toMatchObject({ side: 'buy', notional: 200 });
+    expect(market[1].side).toBe('sell');
+  });
+});
