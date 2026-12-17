@@ -10,3 +10,7 @@ export const MAX_VOICES = 8;
 export const HL_INFO_URL = 'https://api.hyperliquid.xyz/info';
 export const HL_WS_URL = 'wss://api.hyperliquid.xyz/ws';
 export const HL_LEADERBOARD_URL = 'https://stats-data.hyperliquid.xyz/Mainnet/leaderboard';
+
+/** Whale selection (see README "How whales are chosen"). */
+export const MIN_ACCOUNT_VALUE = 1_000_000; // USD
+export const MAX_MONTHLY_TURNOVER = 50; // month volume / account value; above = market-maker-like

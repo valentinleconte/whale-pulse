@@ -48,3 +48,12 @@ describe('classifyTrade', () => {
     }
   });
 });
+
+describe('classifyTrade — side is the whale\'s own side', () => {
+  it('whale as passive seller of an aggressive buy is a sell', () => {
+    expect(classifyTrade(t({ side: 'B', users: [X, W1] }), new Set([W1]))!.side).toBe('sell');
+  });
+  it('whale as passive buyer of an aggressive sell is a buy', () => {
+    expect(classifyTrade(t({ side: 'A', users: [W1, X] }), new Set([W1]))!.side).toBe('buy');
+  });
+});

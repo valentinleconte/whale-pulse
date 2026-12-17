@@ -1,0 +1,47 @@
+import { computeBias } from '../engine/bias';
+import type { EventSource, WhaleEvent } from '../types';
+
+export interface ReplayFile {
+  meta: { date: string; startTime: number; endTime: number; whales: number; incomplete: string[] };
+  events: WhaleEvent[];
+}
+
+const TICK_MS = 50;
+
+/**
+ * Plays a recorded day back at `speed`× real time. Bias is approximated from the
+ * whales' net size accumulated during the replay (positions before the day are unknown).
+ */
+export function createReplaySource(file: ReplayFile, speed: number, deps: { now?: () => number } = {}): EventSource {
+  const now = deps.now ?? Date.now;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return {
+    start(h) {
+      h.onStatus('replay');
+      const t0 = now();
+      let i = 0;
+      const net = new Map<string, number>();
+      let lastBias = 0;
+      const tick = () => {
+        const simTime = file.meta.startTime + (now() - t0) * speed;
+        let px = 0;
+        while (i < file.events.length && file.events[i].time <= simTime) {
+          const e = file.events[i++];
+          h.onEvent(e);
+          px = e.px;
+          for (const w of e.whales) net.set(w, (net.get(w) ?? 0) + (e.side === 'buy' ? e.sz : -e.sz));
+        }
+        if (px) h.onPrice(px);
+        if (px && now() - lastBias >= 1000) {
+          lastBias = now();
+          h.onBias(computeBias([...net.values()].map((szi) => ({ szi, px }))));
+        }
+        if (i < file.events.length) timer = setTimeout(tick, TICK_MS);
+      };
+      tick();
+    },
+    stop() {
+      clearTimeout(timer);
+    },
+  };
+}
