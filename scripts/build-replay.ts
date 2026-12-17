@@ -16,15 +16,18 @@ const byWhale = new Map<string, Fill[]>();
 const incomplete: string[] = [];
 for (const w of whales) {
   const pages: Fill[][] = [];
-  let end = endTime;
+  // Page back from *now*: the 10 000-fill history cap is per account, not per window.
+  // No aggregateByTime, so page sizes count raw fills — the unit the cap is expressed in.
+  let end = Date.now();
   while (pages.length * FILLS_PAGE < FILLS_CAP) {
-    const page = await postInfo<Fill[]>({ type: 'userFillsByTime', user: w.address, startTime, endTime: end, aggregateByTime: true });
+    const page = await postInfo<Fill[]>({ type: 'userFillsByTime', user: w.address, startTime, endTime: end });
     await sleep(1500);
     pages.push(page);
     if (page.length < FILLS_PAGE) break;
     end = Math.min(...page.map((f) => f.time)) - 1; // next page: strictly older
+    if (end < startTime) break;
   }
-  const { fills, complete } = mergeFills(pages, startTime);
+  const { fills, complete } = mergeFills(pages, startTime, endTime);
   if (!complete) incomplete.push(w.address);
   byWhale.set(w.address, fills);
   process.stdout.write(`\r${byWhale.size}/${whales.length} whales`);

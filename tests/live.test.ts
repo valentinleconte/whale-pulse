@@ -120,3 +120,21 @@ describe('live source', () => {
     expect(r.events.filter((e) => e.isLiquidation)).toHaveLength(0);
   });
 });
+
+describe('live source watchdog (review fix)', () => {
+  it('reconnects when the socket goes silent without closing', async () => {
+    const { r } = start();
+    FakeWS.last.onopen!();
+    FakeWS.last.close = () => {}; // a half-open socket: close() never fires onclose
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(r.status).toContain('reconnecting');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(FakeWS.count).toBe(2);
+  });
+  it('stays live while trades keep flowing', async () => {
+    const { r } = start();
+    FakeWS.last.onopen!();
+    for (let i = 0; i < 10; i++) { trades([tr({})]); await vi.advanceTimersByTimeAsync(5000); }
+    expect(r.status).not.toContain('reconnecting');
+  });
+});

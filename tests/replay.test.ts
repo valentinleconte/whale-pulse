@@ -67,3 +67,35 @@ describe('replayStart', () => {
     expect(replayStart({ ...file, events: [] })).toBe(0);
   });
 });
+
+describe('mergeFills — history reached from now (review fix)', () => {
+  const page = (n: number, from: number) => Array.from({ length: n }, (_, i) => fill({ time: from + i, tid: from + i }));
+  it('incomplete when the 10 000-fill budget runs out before the day starts', () => {
+    const pages = [0, 1, 2, 3, 4].map((k) => page(2000, 100_000 - k * 2000));
+    expect(mergeFills(pages, 50_000).complete).toBe(false);
+  });
+  it('incomplete when the cap boundary falls mid-day: the fills after the day used up the budget', () => {
+    // day = [1000, 20000]; 10 000 fills served from now back to t=1500 → the start of the day is lost
+    const pages = [page(2000, 9500), page(2000, 7500), page(2000, 5500), page(2000, 3500), page(2000, 1500)];
+    const r = mergeFills(pages, 1000, 20_000);
+    expect(r.complete).toBe(false);
+    expect(r.fills.length).toBe(10_000);
+  });
+  it('complete when the whole history (< cap) was served', () => {
+    expect(mergeFills([page(2000, 9000), page(10, 8000)], 1000).complete).toBe(true);
+  });
+  it('keeps only fills inside [startTime, endTime]', () => {
+    const r = mergeFills([[fill({ time: 500, tid: 1 }), fill({ time: 1500, tid: 2 }), fill({ time: 2500, tid: 3 })]], 1000, 2000);
+    expect(r.fills.map((f) => f.tid)).toEqual([2]);
+  });
+});
+
+describe('replay end (review fix)', () => {
+  it("reports 'ended' after the last event", async () => {
+    const st: SourceStatus[] = [];
+    const src = createReplaySource(file, 60, { now: () => Date.now() });
+    src.start({ onEvent() {}, onStatus: (s) => st.push(s), onPrice() {}, onBias() {} });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(st.at(-1)).toBe('ended');
+  });
+});

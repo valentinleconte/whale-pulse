@@ -36,10 +36,10 @@ export class AudioEngine {
     // trades
     this.keys = new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: 'triangle' },
-      envelope: { attack: 0.005, decay: 0.3, sustain: 0.1, release: 1.2 },
+      envelope: { attack: 0.005, decay: 0.3, sustain: 0.1, release: 0.8 },
       volume: -10,
     }).connect(reverb);
-    this.keys.maxPolyphony = MAX_VOICES * 4;
+    this.keys.maxPolyphony = 128; // 8 voices per 16th × ~1 s of note+release at up to 140 bpm
     this.perc = new Tone.MembraneSynth({ octaves: 6, pitchDecay: 0.08, envelope: { attack: 0.001, decay: 1.2, sustain: 0 }, volume: -4 }).connect(reverb);
 
     // heartbeat

@@ -160,7 +160,7 @@ export class Renderer {
 
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    if (this.status !== 'live') ctx.fillText(this.status === 'replay' ? 'REPLAY' : `${this.status.toUpperCase()}…`, w / 2, 28);
+    if (this.status !== 'live') ctx.fillText(this.status === 'replay' ? 'REPLAY' : this.status === 'ended' ? 'REPLAY ENDED — reload to choose another' : `${this.status.toUpperCase()}…`, w / 2, 28);
     if (this.note) ctx.fillText(this.note, w / 2, 46);
   }
 }

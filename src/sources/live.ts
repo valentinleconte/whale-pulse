@@ -17,6 +17,7 @@ interface Deps {
 interface Pos { szi: number; entryPx: number; liqPx: number | null }
 
 const POLL_BATCH = 10;
+const STALE_MS = 30_000; // BTC trades arrive several times a second; 30 s of silence = dead socket
 const LIQ_PROXIMITY = 0.01; // within 1% of the last-known liquidation price
 
 /** Live BTC whale activity from Hyperliquid's public WebSocket + periodic position polls. */
@@ -33,9 +34,19 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
   let lastPx = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
+  let watchdog: ReturnType<typeof setInterval> | undefined;
+  let lastMessageAt = 0;
   const prev = new Map<string, Pos>();
 
+  function reconnect() {
+    if (stopped) return;
+    h.onStatus('reconnecting');
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connect, nextBackoffMs(attempt++));
+  }
+
   function connect() {
+    lastMessageAt = now();
     ws = new WS(HL_WS_URL);
     ws.onopen = () => {
       attempt = 0;
@@ -43,6 +54,7 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
       h.onStatus('live');
     };
     ws.onmessage = (m: MessageEvent) => {
+      lastMessageAt = now();
       const msg = JSON.parse(String(m.data));
       if (msg.channel !== 'trades') return;
       for (const t of msg.data as WsTrade[]) {
@@ -53,11 +65,7 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
       }
     };
     ws.onerror = () => ws?.close();
-    ws.onclose = () => {
-      if (stopped) return;
-      h.onStatus('reconnecting');
-      reconnectTimer = setTimeout(connect, nextBackoffMs(attempt++));
-    };
+    ws.onclose = reconnect;
   }
 
   async function fetchPos(address: string): Promise<Pos | null> {
@@ -93,6 +101,16 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
       stopped = false;
       h.onStatus('connecting');
       connect();
+      // a half-open socket (laptop sleep, Wi-Fi change) may never fire 'close': detect silence instead
+      watchdog = setInterval(() => {
+        if (!ws || now() - lastMessageAt < STALE_MS) return;
+        const dead = ws;
+        ws = null;
+        dead.onclose = null;
+        dead.onmessage = null;
+        dead.close();
+        reconnect();
+      }, 5000);
       poll().catch(() => {});
       pollTimer = setInterval(() => poll().catch(() => {}), BIAS_POLL_MS);
     },
@@ -100,6 +118,7 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
       stopped = true;
       clearTimeout(reconnectTimer);
       clearInterval(pollTimer);
+      clearInterval(watchdog);
       ws?.close();
     },
   };

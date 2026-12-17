@@ -35,7 +35,7 @@ export interface Bias {
   ratio: number; // (long - short) / (long + short), 0 if both 0
 }
 
-export type SourceStatus = 'connecting' | 'live' | 'reconnecting' | 'replay';
+export type SourceStatus = 'connecting' | 'live' | 'reconnecting' | 'replay' | 'ended';
 
 export interface SourceHandlers {
   onEvent(e: WhaleEvent): void;

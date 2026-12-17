@@ -15,16 +15,19 @@ export const FILLS_PAGE = 2000; // max fills per response
 export const FILLS_CAP = 10_000; // only the most recent fills are served
 
 /**
- * Pages are fetched newest-first (each one ends just before the previous one's oldest fill).
- * `complete` is false when the last page was full and still didn't reach `startTime`,
- * i.e. the API's history limit cut the day short.
+ * Pages are fetched newest-first, starting from *now* (each one ends just before the previous
+ * one's oldest fill), because the API only serves an account's FILLS_CAP most recent fills
+ * overall — fills made after the replayed day use up that budget too.
+ * `complete`: we reached `startTime`, or the account's whole history was served (short last page
+ * before hitting the cap). Otherwise the start of the day is out of reach.
  */
-export function mergeFills(pages: Fill[][], startTime: number): { fills: Fill[]; complete: boolean } {
+export function mergeFills(pages: Fill[][], startTime: number, endTime = Infinity): { fills: Fill[]; complete: boolean } {
   const last = pages.at(-1) ?? [];
-  const oldest = Math.min(...last.map((f) => f.time));
-  const complete = last.length < FILLS_PAGE || oldest <= startTime;
+  const total = pages.reduce((s, p) => s + p.length, 0);
+  const oldest = last.length ? Math.min(...last.map((f) => f.time)) : Infinity;
+  const complete = oldest <= startTime || (last.length < FILLS_PAGE && total < FILLS_CAP);
   const byTid = new Map<number, Fill>();
-  for (const f of pages.flat()) if (f.coin === 'BTC' && f.time >= startTime) byTid.set(f.tid, f);
+  for (const f of pages.flat()) if (f.coin === 'BTC' && f.time >= startTime && f.time <= endTime) byTid.set(f.tid, f);
   return { fills: [...byTid.values()].sort((a, b) => a.time - b.time), complete };
 }
 

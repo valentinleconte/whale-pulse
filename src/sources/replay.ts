@@ -44,6 +44,7 @@ export function createReplaySource(file: ReplayFile, speed: number, deps: { now?
           h.onBias(computeBias([...net.values()].map((szi) => ({ szi, px }))));
         }
         if (i < file.events.length) timer = setTimeout(tick, TICK_MS);
+        else h.onStatus('ended');
       };
       tick();
     },
