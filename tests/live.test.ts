@@ -138,3 +138,13 @@ describe('live source watchdog (review fix)', () => {
     expect(r.status).not.toContain('reconnecting');
   });
 });
+
+describe('live batching', () => {
+  it('a whale sweeping three makers in one message is one event', () => {
+    const { r } = start();
+    FakeWS.last.onopen!();
+    trades([tr({ users: [W1, X], tid: 1 }), tr({ users: [W1, '0x' + '3'.repeat(40)], tid: 2 }), tr({ users: [W1, '0x' + '4'.repeat(40)], tid: 3 })]);
+    expect(r.events).toHaveLength(1);
+    expect(r.events[0].sz).toBe(3);
+  });
+});

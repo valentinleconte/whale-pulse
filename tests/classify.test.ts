@@ -57,3 +57,13 @@ describe('classifyTrade — side is the whale\'s own side', () => {
     expect(classifyTrade(t({ side: 'A', users: [W1, X] }), new Set([W1]))!.side).toBe('buy');
   });
 });
+
+import { mergeBatch } from '../src/engine/classify';
+describe('mergeBatch — one aggressive order sweeping several makers is one event', () => {
+  it('merges same time, side and whales; keeps different ones apart', () => {
+    const e = (o: object) => ({ time: 1, side: 'buy' as const, px: 100, sz: 1, notional: 100, whales: [W1], isLiquidation: false, ...o });
+    const out = mergeBatch([e({}), e({ px: 102, notional: 102 }), e({ side: 'sell' }), e({ time: 2 })]);
+    expect(out).toHaveLength(3);
+    expect(out[0]).toMatchObject({ sz: 2, notional: 202, px: 101 });
+  });
+});

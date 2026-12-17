@@ -27,3 +27,22 @@ export function classifyTrade(t: WsTrade, whaleSet: ReadonlySet<string>): WhaleE
     isLiquidation: false,
   };
 }
+
+/**
+ * One aggressive order that sweeps several resting orders shows up as several trades with the same
+ * timestamp. Merge those (same time, side and whales) into one event: size and notional summed,
+ * price = VWAP. Liquidation if any part was.
+ */
+export function mergeBatch(events: WhaleEvent[]): WhaleEvent[] {
+  const out = new Map<string, WhaleEvent>();
+  for (const e of events) {
+    const k = `${e.time}|${e.side}|${[...e.whales].sort().join(',')}`;
+    const m = out.get(k);
+    if (!m) { out.set(k, { ...e, whales: [...e.whales] }); continue; }
+    m.sz += e.sz;
+    m.notional += e.notional;
+    m.px = m.notional / m.sz;
+    m.isLiquidation ||= e.isLiquidation;
+  }
+  return [...out.values()];
+}

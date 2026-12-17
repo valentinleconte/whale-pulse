@@ -1,5 +1,5 @@
 import { BIAS_POLL_MS, HL_WS_URL } from '../config';
-import { classifyTrade } from '../engine/classify';
+import { classifyTrade, mergeBatch } from '../engine/classify';
 import { computeBias } from '../engine/bias';
 import { postInfo, type ClearinghouseState } from './hlInfo';
 import type { EventSource, SourceHandlers, Whale, WsTrade } from '../types';
@@ -57,12 +57,14 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
       lastMessageAt = now();
       const msg = JSON.parse(String(m.data));
       if (msg.channel !== 'trades') return;
+      const kept = [];
       for (const t of msg.data as WsTrade[]) {
         lastPx = Number(t.px);
         h.onPrice(lastPx);
         const e = classifyTrade(t, whaleSet);
-        if (e) h.onEvent(e);
+        if (e) kept.push(e);
       }
+      mergeBatch(kept).forEach(h.onEvent);
     };
     ws.onerror = () => ws?.close();
     ws.onclose = reconnect;

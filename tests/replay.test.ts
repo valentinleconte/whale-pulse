@@ -99,3 +99,17 @@ describe('replay end (review fix)', () => {
     expect(st.at(-1)).toBe('ended');
   });
 });
+
+describe('fillsToEvents — one order, one event', () => {
+  it('merges partial fills of the same order at the same time into one event (size summed, VWAP price)', () => {
+    const evs = fillsToEvents(new Map([[W1, [
+      fill({ tid: 1, oid: 7, time: 100, px: '100', sz: '1' }),
+      fill({ tid: 2, oid: 7, time: 100, px: '102', sz: '1' }),
+      fill({ tid: 3, oid: 8, time: 100, px: '100', sz: '1' }),
+    ]]]));
+    expect(evs).toHaveLength(2);
+    expect(evs[0].sz).toBe(2);
+    expect(evs[0].px).toBe(101);
+    expect(evs[0].notional).toBe(202);
+  });
+});

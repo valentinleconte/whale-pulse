@@ -8,6 +8,7 @@ export interface Fill {
   side: 'B' | 'A'; // the user's own side
   time: number;
   tid: number;
+  oid?: number;
   liquidation?: { liquidatedUser: string };
 }
 
@@ -31,22 +32,43 @@ export function mergeFills(pages: Fill[][], startTime: number, endTime = Infinit
   return { fills: [...byTid.values()].sort((a, b) => a.time - b.time), complete };
 }
 
-/** Per-whale fills → time-ordered events; a trade between two whales becomes one event. */
+/**
+ * Per-whale fills → time-ordered events.
+ * - Partial fills of one order at the same instant (same oid + time) become one event:
+ *   size summed, VWAP price — one decision by the trader, one note.
+ * - A trade between two whales (a shared tid) becomes one event listing both.
+ */
 export function fillsToEvents(byWhale: Map<string, Fill[]>): WhaleEvent[] {
+  const events: WhaleEvent[] = [];
   const byTid = new Map<number, WhaleEvent>();
   for (const [whale, fills] of byWhale) {
+    const orders = new Map<string, { e: WhaleEvent; tids: number[] }>();
     for (const f of fills) {
-      const existing = byTid.get(f.tid);
-      const liq = f.liquidation?.liquidatedUser?.toLowerCase() === whale;
-      if (existing) {
-        existing.whales.push(whale);
-        existing.isLiquidation ||= liq;
-        continue;
-      }
       const px = Number(f.px);
       const sz = Number(f.sz);
-      byTid.set(f.tid, { time: f.time, side: f.side === 'B' ? 'buy' : 'sell', px, sz, notional: px * sz, whales: [whale], isLiquidation: liq });
+      const liq = f.liquidation?.liquidatedUser?.toLowerCase() === whale;
+      const k = `${f.oid ?? `t${f.tid}`}|${f.time}`;
+      const o = orders.get(k);
+      if (o) {
+        o.e.sz += sz;
+        o.e.notional += px * sz;
+        o.e.px = o.e.notional / o.e.sz;
+        o.e.isLiquidation ||= liq;
+        o.tids.push(f.tid);
+      } else {
+        orders.set(k, { e: { time: f.time, side: f.side === 'B' ? 'buy' : 'sell', px, sz, notional: px * sz, whales: [whale], isLiquidation: liq }, tids: [f.tid] });
+      }
+    }
+    for (const { e, tids } of orders.values()) {
+      const other = tids.map((t) => byTid.get(t)).find(Boolean);
+      if (other) {
+        if (!other.whales.includes(whale)) other.whales.push(whale);
+        other.isLiquidation ||= e.isLiquidation;
+        continue;
+      }
+      events.push(e);
+      for (const t of tids) byTid.set(t, e);
     }
   }
-  return [...byTid.values()].sort((a, b) => a.time - b.time);
+  return events.sort((a, b) => a.time - b.time);
 }
