@@ -132,8 +132,9 @@ not static.
 
 - **Whale selection:** 48 185 leaderboard rows → 697 pass the account filters → 114 checked
   biggest-first → 50 that trade BTC.
-- **Replay day 2026-12-04:** 3 335 whale events from 24 of the 50 whales over 273 active minutes —
-  median 8 events/min, 95th percentile 31, **peak 216 in one minute**. 0 whales with an incomplete
+- **Replay day 2026-12-04:** 2 314 whale orders (partial fills of one order merged) from 24 of the
+  50 whales over 201 active minutes — median 6/min, 95th percentile 32, **peak 208 in one minute**
+  (23:07 UTC). 0 whales with an incomplete
   history.
 - **Live, a calm moment (2026-12-17, ~10:55 UTC, 3 min):** 726 BTC trades on the venue, **0** by
   the 50 whales or ≥ $1 M. That's honest and worth knowing: on a quiet morning the live piece is
@@ -142,9 +143,11 @@ not static.
 - **In the browser** (replay at 60×): the audio context runs, the heartbeat moves from 50 to 53 bpm
   as the first trades come in, and the harmony switches from dorian to minor when the whales start
   selling. No console errors in live or replay.
-- **Tests:** 55 Vitest tests, including a real captured feed (`tests/fixtures/ws-trades.json`), a
+- **Tests:** 65 Vitest tests, including a real captured feed (`tests/fixtures/ws-trades.json`), a
   100-trade burst in one 16th note (capped at 8 voices, total size preserved), reconnection with
-  backoff, and liquidation attribution.
+  backoff, a socket that goes silent without closing, and liquidation attribution.
+- **Independent review:** a fresh reviewer read the whole branch before release; what it found and
+  what changed is in [log §6](ENGINEERING_LOG.md#6-what-an-independent-review-caught).
 
 ## Limits
 
@@ -152,9 +155,10 @@ not static.
   it a liquidation when a whale's BTC position disappears between two 60-second polls while the
   price is within 1 % of its last-known liquidation price. Replay uses the exact flag from the
   fills.
-- **History is capped.** Hyperliquid only serves a trader's 10 000 most recent fills, so very active
-  traders' past days can be out of reach. The replay builder detects this and the page says how
-  many whales are incomplete.
+- **History is capped.** Hyperliquid only serves a trader's 10 000 most recent fills — counted from
+  today, not from the replayed day — so very active traders' past days can be out of reach. The
+  replay builder pages back from today, detects this, and the page says how many whales are
+  incomplete.
 - **Replay bias is approximate.** It's built from the whales' net buying and selling during the day,
   since their positions before midnight aren't in the file.
 - BTC only, for now.

@@ -43,10 +43,8 @@ Found by probing the real API with an active trader before writing the replay bu
 1. **`userFillsByTime` returns the *newest* 2 000 fills of the window**, not the oldest. A very
    active account filled 2 000 times in 32 minutes. Paging therefore goes *backwards* (`endTime` =
    oldest fill − 1), and since only the 10 000 most recent fills are served at all, a busy trader's
-   past day can be out of reach. The builder detects that (last page full and still not at the
-   day's start) and lists the whale in `meta.incomplete`; the UI says so. The turnover cap from §2
-   also keeps the list to traders whose history reaches back far enough — for the 2026-12-04 replay,
-   0 of 50 whales were incomplete.
+   past day can be out of reach. The builder lists such a whale in `meta.incomplete` and the UI
+   says so. *(My first version of that check was wrong — see §6.)*
 2. **A fill's `liquidation` field doesn't mean the whale was liquidated** — in the first sample, the
    whale was the *liquidator* (`liquidatedUser` was someone else). An event is a liquidation only
    when `liquidatedUser` is the whale itself (`src/engine/fills.ts`, tested).
@@ -65,6 +63,37 @@ between calls. The full whale build now takes ~3 minutes.
 ## 5. Choosing the replay day
 
 BTC's daily range over the last 30 days (from `candleSnapshot`, 1d candles) peaked on
-**2026-12-04 at 22.5 %** (next: 12-03 at 14.9 %). That day's replay: 3 335 whale events from 24 of
-the 50 whales over 273 active minutes — median 8 events/min, 95th percentile 31, peak **216 in a
-single minute**. That peak is exactly the burst the audio engine has to keep musical.
+**2026-12-04 at 22.5 %** (next: 12-03 at 14.9 %). That day's replay (final version, after §6): 2 314
+whale orders from 24 of the 50 whales over 201 active minutes — median 6/min, 95th percentile 32,
+peak **208 in a single minute** (23:07 UTC). That peak is exactly the burst the audio engine has to
+keep musical.
+
+## 6. What an independent review caught
+
+Before calling it done, a fresh reviewer read the whole branch. No critical issue; these were
+real and are fixed, each with a test that failed first:
+
+1. **The "incomplete history" check was wrong.** I treated the 10 000-fill cap as if it applied to
+   the window I queried. It applies to the account, counted from *today*: fills made after the
+   replayed day use up the budget too. A whale could silently vanish from a replay with no warning,
+   and my "0 incomplete" claim wasn't actually checked. **Fix:** page back from now and mark the
+   whale incomplete if the budget runs out before the day starts (`mergeFills`, 3 new tests).
+2. **That fix exposed a second problem.** To count fills in the cap's unit I dropped
+   `aggregateByTime`, and the day jumped from 3 335 to **14 759 events**, peaking at 792 per minute:
+   one order executed against several counterparties was counted once per counterparty. The live
+   feed had the same bias. **Fix:** one order = one event — fills of the same order at the same
+   instant are merged in replay (`oid` + time) and in live (same time, side and whales in one
+   message), size summed, VWAP price. Final day: 2 314 orders, 0 whales incomplete — now a measured
+   number.
+3. **A half-open socket would freeze the piece.** After a laptop sleep the browser may not fire
+   `close` for minutes: status stuck on "live", price frozen. **Fix:** a watchdog — BTC trades
+   arrive several times a second, so 30 s of silence means a dead socket; reconnect.
+4. **The end of a replay froze silently.** It now says *REPLAY ENDED*.
+5. **Dropped notes in bursts.** 32 voices of polyphony with a 1.2 s release couldn't hold 8 notes
+   per 16th; Tone.js dropped notes and logged warnings. Now 128 voices, 0.8 s release. *(Not
+   unit-testable — Tone needs a browser audio context.)*
+
+Deferred, judged minor (listed so nothing is hidden): replay bias for whale-vs-whale trades (4
+such events on 12-04), position polls can overlap under heavy rate limiting, live pace compares
+exchange timestamps with the visitor's clock, a failed data load shows a blank page instead of an
+error, and a live inferred liquidation can double-count with the trades it caused.
