@@ -1,0 +1,187 @@
+<div align="center">
+
+# whale-pulse
+
+<h3><em>Hear and see the pace of Hyperliquid's top traders on BTC — live, in your browser</em></h3>
+
+**[▶ Open the live piece](https://valentinleconte.github.io/whale-pulse/)** · click once to start the sound
+
+</div>
+
+---
+
+## Why this exists
+
+Whale-watching usually means a feed of anonymous "🐋 $5M BTC moved" alerts. I wanted something
+you could leave running and *feel*: when the biggest traders start moving, the room should speed
+up and tighten; when they go quiet, it should breathe.
+
+Hyperliquid makes that possible in a way most venues don't. It's an on-chain perpetuals exchange,
+so **every trade carries the public addresses of both sides**, and the leaderboard of traders is
+public. That means this follows **identified traders** — the same 50 wallets, each with its own orb
+— rather than guessing who's behind a big print.
+
+Built the way I build everything: €0, no API key, no backend, every number in this README
+measured, every surprise written up in the [engineering log](ENGINEERING_LOG.md).
+
+## What you hear and see
+
+| Data | Sound | Image |
+|---|---|---|
+| **Pace** — whale trades per minute (60 s sliding window) | A heartbeat: its tempo goes from 50 bpm (silence) to 140 bpm (≥ 60 trades/min), log curve | Pace gauge, bottom-left |
+| A whale **buys** | A note from the upper half of the scale | Its orb flashes, a **green** ring |
+| A whale **sells** | A note from the lower half | A **red** ring |
+| Trade **size** | Bigger = lower octave, louder | Bigger ring |
+| Whales' net **long/short bias** | Harmony: major when they lean long, minor when short, dorian in between — the drone's third follows | — |
+| A whale gets **liquidated** | A deep percussion hit | White flash |
+| A ≥ $1 M trade by anyone else | A note like any whale | A free-floating ring (anonymous whale) |
+
+The BTC price sits at the centre; rank 1 orbits closest to it.
+
+**Two modes:** *Live* (the default) and *Replay*, which plays a past day at 10× or 60× — the
+included day is **2026-12-04**, the most volatile day of the past month (22.5 % range).
+
+## How whales are chosen
+
+The obvious approach — the biggest accounts on the leaderboard — picks the wrong people: most of
+them don't trade at all (bridges, vaults, passive holders), and the rest are market makers who would
+turn the piece into noise ([log §2](ENGINEERING_LOG.md#2-top-by-account-value-picked-the-wrong-people)).
+So a whale is a leaderboard account with:
+
+| Criterion | Value (`src/config.ts`) |
+|---|---|
+| Account value | ≥ $1 M (`MIN_ACCOUNT_VALUE`) |
+| Traded this month | monthly volume > 0 |
+| Not a market maker | monthly volume ÷ account value ≤ 50 (`MAX_MONTHLY_TURNOVER`) |
+| Profitable | all-time PnL > 0 |
+| Actually trades BTC | ≥ 1 BTC fill in the last 30 days |
+| How many | the 50 biggest that pass (`WHALE_COUNT`) |
+
+Plus any single trade ≥ $1 M (`ANON_MIN_NOTIONAL`), whoever made it. The list lives in
+[`public/data/whales.json`](public/data/whales.json) with the criteria and date it was built, and a
+GitHub Action rebuilds it every Monday.
+
+> The leaderboard endpoint (`stats-data.hyperliquid.xyz`) is what Hyperliquid's own site uses, but
+> it isn't part of the documented API — if it changes, `npm run whales` is the one thing that breaks.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph HL["Hyperliquid — public, no key"]
+        WS["WebSocket\ntrades · BTC"]
+        INFO["info API\nclearinghouseState\nuserFillsByTime"]
+        LB["leaderboard"]
+    end
+
+    subgraph Build["Build time — Node scripts + weekly GitHub Action"]
+        BW["build-whales"] --> WJ[("whales.json")]
+        BR["build-replay"] --> RJ[("replays/<day>.json")]
+    end
+
+    subgraph Browser["Browser — static page on GitHub Pages"]
+        LIVE["live source\nfilter whale trades\npoll positions /60 s"]
+        REPLAY["replay source\n10× / 60×"]
+        PACE["pace + bias engine"]
+        AUDIO["audio — Tone.js\nheartbeat · drone · notes"]
+        VIS["visual — Canvas 2D\norbs · rings"]
+    end
+
+    LB --> BW
+    INFO --> BW & BR
+    WJ --> LIVE & BR
+    RJ --> REPLAY
+    WS --> LIVE
+    INFO --> LIVE
+    LIVE & REPLAY --> PACE --> AUDIO & VIS
+
+    classDef hl fill:#1e2a3a,stroke:#6ea8d8,color:#dceaf6
+    classDef data fill:#2a2416,stroke:#c9a876,color:#f2e9dc
+    classDef web fill:#1e3a2a,stroke:#3ddc97,color:#dcf6e9
+    class WS,INFO,LB hl
+    class WJ,RJ data
+    class LIVE,REPLAY,PACE,AUDIO,VIS web
+```
+
+Pure logic (trade classification, pace, note mapping, orbit layout) is isolated from I/O and
+rendering, and that's where the tests are.
+
+## Technical choices
+
+**A static page, not a server.** The browser connects straight to Hyperliquid's WebSocket, so
+there's nothing to host: GitHub Pages serves it for free and anyone can open it in one click. The
+slow-moving data (whale list, replay days) is built by scripts and committed, so it's versioned and
+reviewable like code.
+
+Two alternatives I considered and dropped:
+
+- **Python collector + WebSocket server + front-end.** Closer to my other projects, but it needs a
+  machine running 24/7 — cost and friction for something meant to be opened casually.
+- **TouchDesigner / Max/MSP.** Would look and sound richer, but a visitor can't run it from the
+  repo, and it's hard to document and test as code.
+
+**Tone.js + Canvas 2D** over heavier options (WebGL, a game engine): 50 orbs and a few hundred
+rings don't need a GPU pipeline, and staying small keeps the whole thing readable.
+
+**Keeping it musical, not noisy.** Notes are quantized to 16th notes, and a 16th note holds at most
+8 voices. When more trades land in it, the biggest ones and every liquidation keep their own voice,
+and the rest are folded into the loudest note, so a liquidation cascade sounds like a heavier hit,
+not static.
+
+## Measured, not just claimed
+
+- **Whale selection:** 48 185 leaderboard rows → 697 pass the account filters → 114 checked
+  biggest-first → 50 that trade BTC.
+- **Replay day 2026-12-04:** 3 335 whale events from 24 of the 50 whales over 273 active minutes —
+  median 8 events/min, 95th percentile 31, **peak 216 in one minute**. 0 whales with an incomplete
+  history.
+- **Live:** LIVE_NUMBERS
+- **In the browser** (replay at 60×): the audio context runs, the heartbeat moves from 50 to 53 bpm
+  as the first trades come in, and the harmony switches from dorian to minor when the whales start
+  selling. No console errors in live or replay.
+- **Tests:** 55 Vitest tests, including a real captured feed (`tests/fixtures/ws-trades.json`), a
+  100-trade burst in one 16th note (capped at 8 voices, total size preserved), reconnection with
+  backoff, and liquidation attribution.
+
+## Limits
+
+- **Live liquidations are inferred.** The trade feed doesn't flag liquidations, so live mode calls
+  it a liquidation when a whale's BTC position disappears between two 60-second polls while the
+  price is within 1 % of its last-known liquidation price. Replay uses the exact flag from the
+  fills.
+- **History is capped.** Hyperliquid only serves a trader's 10 000 most recent fills, so very active
+  traders' past days can be out of reach. The replay builder detects this and the page says how
+  many whales are incomplete.
+- **Replay bias is approximate.** It's built from the whales' net buying and selling during the day,
+  since their positions before midnight aren't in the file.
+- BTC only, for now.
+
+**Not a trading tool.** This describes public activity after the fact. It is not a signal and not
+advice, and it never places orders.
+
+## Run it locally
+
+Requires Node ≥ 22.
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+npm test
+npm run whales       # rebuild public/data/whales.json (~3 min, rate-limited on purpose)
+npm run replay -- 2026-12-04   # rebuild a replay day
+npx tsx scripts/measure-live.ts 3   # watch the live feed for 3 min and print the numbers above
+```
+
+## Repository map
+
+```
+src/engine/     classify trades · pace · bias · whale selection · fills → events
+src/sources/    live (WebSocket + position polling) · replay · info API client
+src/audio/      note mapping (pure) · Tone.js engine
+src/visual/     orbit layout (pure) · Canvas renderer
+src/ui/         start screen
+scripts/        build-whales · build-replay · capture-fixture · measure-live
+public/data/    whales.json · replays/
+docs/           design spec and implementation plan
+communication/  pitch
+```
