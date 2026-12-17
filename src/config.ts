@@ -1,0 +1,12 @@
+/** Every tunable threshold lives here — the README quotes these values. */
+export const WHALE_COUNT = 50;
+export const ANON_MIN_NOTIONAL = 1_000_000; // USD
+export const PACE_WINDOW_MS = 60_000;
+export const MIN_BPM = 50;
+export const MAX_BPM = 140;
+export const BIAS_POLL_MS = 60_000;
+export const MAX_VOICES = 8;
+
+export const HL_INFO_URL = 'https://api.hyperliquid.xyz/info';
+export const HL_WS_URL = 'wss://api.hyperliquid.xyz/ws';
+export const HL_LEADERBOARD_URL = 'https://stats-data.hyperliquid.xyz/Mainnet/leaderboard';

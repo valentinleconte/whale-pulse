@@ -1,0 +1,30 @@
+{
+  "name": "whale-pulse",
+  "version": "1.0.0",
+  "description": "Hear and see the pace of Hyperliquid top traders on BTC",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "vitest run",
+    "whales": "tsx scripts/build-whales.ts",
+    "replay": "tsx scripts/build-replay.ts",
+    "capture": "tsx scripts/capture-fixture.ts"
+  },
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "tone": "^15.1.22"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}
