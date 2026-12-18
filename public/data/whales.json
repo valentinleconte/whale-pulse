@@ -1,312 +1,312 @@
 {
- "generatedAt": "2026-12-17T09:51:33.641Z",
+ "generatedAt": "2026-12-18T10:57:19.591Z",
  "criteria": {
   "WHALE_COUNT": 50,
   "MIN_ACCOUNT_VALUE": 1000000,
   "MAX_MONTHLY_TURNOVER": 50,
   "allTimePnl": "> 0",
   "btcFillsLast30d": ">= 1",
-  "checked": 114
+  "checked": 115
  },
  "whales": [
   {
    "address": "0xe867fbdad3291530e41530301ecb77693850c78e",
    "label": "0xe867…c78e",
-   "accountValue": 72354415.805626,
+   "accountValue": 70503318.649576,
    "rank": 1
   },
   {
    "address": "0x856c35038594767646266bc7fd68dc26480e910d",
    "label": "0x856c…910d",
-   "accountValue": 57546622.15729,
+   "accountValue": 57710963.83797299,
    "rank": 2
   },
   {
    "address": "0xdf954bbe619273a56e0cfa90dad8382195dc7d72",
    "label": "0xdf95…7d72",
-   "accountValue": 52973466.53057899,
+   "accountValue": 53539555.280338,
    "rank": 3
-  },
-  {
-   "address": "0x77375a8c9d13bf79afb2a87f1b0ac1dfd5f5bf66",
-   "label": "0x7737…bf66",
-   "accountValue": 45128155.759793,
-   "rank": 4
   },
   {
    "address": "0xb0a55f13d22f66e6d495ac98113841b2326e9540",
    "label": "0xb0a5…9540",
    "accountValue": 30000000,
-   "rank": 5
+   "rank": 4
   },
   {
    "address": "0x156115e100141e9330620c253225cc5ee598a31a",
    "label": "0x1561…a31a",
-   "accountValue": 29380614.564002,
-   "rank": 6
-  },
-  {
-   "address": "0x15a4f009bb324a3fb9e36137136b201e3fe0dfdb",
-   "label": "0x15a4…dfdb",
-   "accountValue": 27690088.967993,
-   "rank": 7
+   "accountValue": 28656853.725736,
+   "rank": 5
   },
   {
    "address": "0x519c721de735f7c9e6146d167852e60d60496a47",
    "label": "0x519c…6a47",
-   "accountValue": 27596874.673616,
-   "rank": 8
+   "accountValue": 28547741.775166,
+   "rank": 6
   },
   {
    "address": "0x0ddf9bae2af4b874b96d287a5ad42eb47138a902",
    "label": "Penision Fund",
-   "accountValue": 27082117.819566,
-   "rank": 9
+   "accountValue": 27084115.446445,
+   "rank": 7
   },
   {
    "address": "0x8af700ba841f30e0a3fcb0ee4c4a9d223e1efa05",
    "label": "0x8af7…fa05",
-   "accountValue": 23597151.992956,
-   "rank": 10
+   "accountValue": 24496915.199344,
+   "rank": 8
   },
   {
    "address": "0xc8b527864ef2ad6dc49de7e99943a3a76ad48891",
    "label": "0xc8b5…8891",
-   "accountValue": 21420912.482979,
-   "rank": 11
-  },
-  {
-   "address": "0xaf0fdd39e5d92499b0ed9f68693da99c0ec1e92e",
-   "label": "0xaf0f…e92e",
-   "accountValue": 21303631.425092,
-   "rank": 12
-  },
-  {
-   "address": "0xb8ebd6ed57f4102be5b1caf60d01dd1c9f270f94",
-   "label": "0xb8eb…0f94",
-   "accountValue": 19173587.036743,
-   "rank": 13
+   "accountValue": 22622190.110227,
+   "rank": 9
   },
   {
    "address": "0xca4903c207a0df58bf37d4bc8bbc5210726f53c8",
    "label": "0xca49…53c8",
-   "accountValue": 18719674.636347,
-   "rank": 14
+   "accountValue": 20238086.034679,
+   "rank": 10
+  },
+  {
+   "address": "0xb8ebd6ed57f4102be5b1caf60d01dd1c9f270f94",
+   "label": "0xb8eb…0f94",
+   "accountValue": 18754516.252125997,
+   "rank": 11
   },
   {
    "address": "0xaeaab54bbf65bfd6efed7d2eb68372298e3c2416",
    "label": "0xaeaa…2416",
-   "accountValue": 18007942.162043,
-   "rank": 15
+   "accountValue": 18009136.744001,
+   "rank": 12
   },
   {
    "address": "0x0400ad96331e0a3d41e75a1d7950b93e466d1173",
    "label": "0x0400…1173",
-   "accountValue": 17696794.096953,
-   "rank": 16
-  },
-  {
-   "address": "0x5d2822d7cf7f3aeefa3b92826645b5838b75caca",
-   "label": "0x5d28…caca",
-   "accountValue": 17395035.182038,
-   "rank": 17
-  },
-  {
-   "address": "0x007d76eec0ba411ce873a8819df50dd443d967a0",
-   "label": "0x007d…67a0",
-   "accountValue": 16715349.768679,
-   "rank": 18
-  },
-  {
-   "address": "0x10e14ba2d77263543be1bdb2851b0933ddf4f4bd",
-   "label": "0x10e1…f4bd",
-   "accountValue": 16438456.299231,
-   "rank": 19
+   "accountValue": 17641113.154294003,
+   "rank": 13
   },
   {
    "address": "0xb695651daa495f59dd2725c6fe98322d8b51a92d",
    "label": "0xb695…a92d",
-   "accountValue": 15781280.249986,
-   "rank": 20
+   "accountValue": 16974204.497521,
+   "rank": 14
+  },
+  {
+   "address": "0x5d2822d7cf7f3aeefa3b92826645b5838b75caca",
+   "label": "0x5d28…caca",
+   "accountValue": 16329981.152019,
+   "rank": 15
+  },
+  {
+   "address": "0x007d76eec0ba411ce873a8819df50dd443d967a0",
+   "label": "0x007d…67a0",
+   "accountValue": 16202933.658245,
+   "rank": 16
+  },
+  {
+   "address": "0x10e14ba2d77263543be1bdb2851b0933ddf4f4bd",
+   "label": "0x10e1…f4bd",
+   "accountValue": 15723230.842099,
+   "rank": 17
   },
   {
    "address": "0xceec48581b3145a575508719f45da07dc57fa7ce",
    "label": "0xceec…a7ce",
-   "accountValue": 13801540.617094,
-   "rank": 21
+   "accountValue": 13929149.135012,
+   "rank": 18
   },
   {
    "address": "0x1ad164cb0446d070a9caf23d1bed9b2cc3dae9b9",
    "label": "0x1ad1…e9b9",
-   "accountValue": 13197659.693086,
-   "rank": 22
+   "accountValue": 13302201.081246,
+   "rank": 19
   },
   {
    "address": "0xcf90cfecf74e631feea816d02e757c0c8e895c0e",
    "label": "0xcf90…5c0e",
-   "accountValue": 12671081.453228,
-   "rank": 23
+   "accountValue": 13031610.318824,
+   "rank": 20
   },
   {
    "address": "0x03ef8f736498047c3349bb2c18311d1bb4a79054",
    "label": "GordonGekkko",
-   "accountValue": 12237279.317839,
-   "rank": 24
+   "accountValue": 12165044.948308,
+   "rank": 21
   },
   {
    "address": "0x558072bed86151b5f992144785e4c4f8059f9c55",
    "label": "0x5580…9c55",
-   "accountValue": 12175844.575285,
-   "rank": 25
-  },
-  {
-   "address": "0x97f8219e401f07752a60ddb0a75efda96d1389d9",
-   "label": "0x97f8…89d9",
-   "accountValue": 11420129.104021,
-   "rank": 26
-  },
-  {
-   "address": "0x015354106478dda69c4aae3c0cf801290b738052",
-   "label": "0x0153…8052",
-   "accountValue": 11374555.151033,
-   "rank": 27
-  },
-  {
-   "address": "0xec85bc052ec5b6d6cb2b40f5caa45e39b61a77fe",
-   "label": "0xec85…77fe",
-   "accountValue": 11197130.02053,
-   "rank": 28
-  },
-  {
-   "address": "0x88b2448328f4335ad2a8cac06485c378ebe66fe3",
-   "label": "0x88b2…6fe3",
-   "accountValue": 10682138.946035,
-   "rank": 29
+   "accountValue": 11917863.888006,
+   "rank": 22
   },
   {
    "address": "0x218a65e21eddeece7a9df38c6bbdd89f692b7da2",
    "label": "0x218a…7da2",
-   "accountValue": 10639376.90018,
-   "rank": 30
+   "accountValue": 11208104.818597,
+   "rank": 23
+  },
+  {
+   "address": "0x015354106478dda69c4aae3c0cf801290b738052",
+   "label": "0x0153…8052",
+   "accountValue": 11205273.955299,
+   "rank": 24
+  },
+  {
+   "address": "0x97f8219e401f07752a60ddb0a75efda96d1389d9",
+   "label": "0x97f8…89d9",
+   "accountValue": 11148334.357149,
+   "rank": 25
+  },
+  {
+   "address": "0xec85bc052ec5b6d6cb2b40f5caa45e39b61a77fe",
+   "label": "0xec85…77fe",
+   "accountValue": 11123095.78438,
+   "rank": 26
+  },
+  {
+   "address": "0x88b2448328f4335ad2a8cac06485c378ebe66fe3",
+   "label": "0x88b2…6fe3",
+   "accountValue": 10681752.041569,
+   "rank": 27
+  },
+  {
+   "address": "0x37b81ab9e3ab04b9e3738e4891621205aaa31fd5",
+   "label": "0x37b8…1fd5",
+   "accountValue": 10338626.829277,
+   "rank": 28
   },
   {
    "address": "0x9a1500b41519868039b1f95c447ba50b76d837e6",
    "label": "0x9a15…37e6",
-   "accountValue": 10413054.951554,
+   "accountValue": 10128176.439549001,
+   "rank": 29
+  },
+  {
+   "address": "0x0283c3c2df1d88cfb13ec35d007d01b128932aa7",
+   "label": "0x0283…2aa7",
+   "accountValue": 9665950.263575,
+   "rank": 30
+  },
+  {
+   "address": "0xe657c2b5c2c985f40d1dda3bab6b10220cf3f300",
+   "label": "0xe657…f300",
+   "accountValue": 9595002.668563,
    "rank": 31
   },
   {
-   "address": "0xa445a0a15b1d50fa0c4bfe6796d9447e0da5329d",
-   "label": "0xa445…329d",
-   "accountValue": 9983002.109813,
+   "address": "0xbf49647d017805fcc576ac10f33a788e636f4258",
+   "label": "0xbf49…4258",
+   "accountValue": 9559530.504926,
    "rank": 32
   },
   {
    "address": "0x2fe21fc5130e953b862d4a6048cfd016ecf3974d",
    "label": "0x2fe2…974d",
-   "accountValue": 9801772.606489,
+   "accountValue": 9512911.439113,
    "rank": 33
   },
   {
-   "address": "0x0283c3c2df1d88cfb13ec35d007d01b128932aa7",
-   "label": "0x0283…2aa7",
-   "accountValue": 9768682.281096,
+   "address": "0xa445a0a15b1d50fa0c4bfe6796d9447e0da5329d",
+   "label": "0xa445…329d",
+   "accountValue": 9493537.281727,
    "rank": 34
-  },
-  {
-   "address": "0xbf49647d017805fcc576ac10f33a788e636f4258",
-   "label": "0xbf49…4258",
-   "accountValue": 9727457.997775,
-   "rank": 35
-  },
-  {
-   "address": "0xb23b360c84f33a3aac5fd5a5994f8277658e4852",
-   "label": "0xb23b…4852",
-   "accountValue": 9716257.650884,
-   "rank": 36
   },
   {
    "address": "0x9321d8117e73b0c79035f0e87debcfd8dbb1d75a",
    "label": "0x9321…d75a",
-   "accountValue": 9091763.200189,
-   "rank": 37
+   "accountValue": 9089928.111114,
+   "rank": 35
   },
   {
    "address": "0xe2321c8324c1da7b3ba790627d0e4ee444188a23",
    "label": "0xe232…8a23",
-   "accountValue": 8955733.685555,
-   "rank": 38
+   "accountValue": 8864351.041834,
+   "rank": 36
+  },
+  {
+   "address": "0xb23b360c84f33a3aac5fd5a5994f8277658e4852",
+   "label": "0xb23b…4852",
+   "accountValue": 8716915.43169,
+   "rank": 37
   },
   {
    "address": "0x8607a7d180de23645db594d90621d837749408d5",
    "label": "wanyekest",
-   "accountValue": 8412681.115065,
+   "accountValue": 8375558.860321,
+   "rank": 38
+  },
+  {
+   "address": "0x58b27998b4ff896949d5f57466b259e50ee211f3",
+   "label": "0x58b2…11f3",
+   "accountValue": 8223022.835085,
    "rank": 39
   },
   {
    "address": "0x25d7472c234111bebb50b8a987b6316629fc6bf6",
    "label": "0x25d7…6bf6",
-   "accountValue": 8183301.077505,
+   "accountValue": 8182422.811959,
    "rank": 40
-  },
-  {
-   "address": "0xe657c2b5c2c985f40d1dda3bab6b10220cf3f300",
-   "label": "0xe657…f300",
-   "accountValue": 8157338.189723,
-   "rank": 41
-  },
-  {
-   "address": "0x58b27998b4ff896949d5f57466b259e50ee211f3",
-   "label": "0x58b2…11f3",
-   "accountValue": 8133547.890656,
-   "rank": 42
   },
   {
    "address": "0xd6478c32d21262416a4b3b992016f8866e110a6b",
    "label": "0xd647…0a6b",
-   "accountValue": 8038622.593556,
-   "rank": 43
-  },
-  {
-   "address": "0xe187055ff406f8cdf59fbae53ec20d4ecd9b771d",
-   "label": "0xe187…771d",
-   "accountValue": 7934648.466661,
-   "rank": 44
-  },
-  {
-   "address": "0x1e37a337ed460039d1b15bd3bc489de789768d5e",
-   "label": "0x1e37…8d5e",
-   "accountValue": 7896117.730149,
-   "rank": 45
+   "accountValue": 8039068.967128,
+   "rank": 41
   },
   {
    "address": "0x6859da14835424957a1e6b397d8026b1d9ff7e1e",
    "label": "0x6859…7e1e",
-   "accountValue": 7827074.766263,
-   "rank": 46
+   "accountValue": 7912550.546766,
+   "rank": 42
   },
   {
-   "address": "0xbd334a55db91617545e8d1b09941e036ad8e4200",
-   "label": "0xbd33…4200",
-   "accountValue": 7550742.583113,
-   "rank": 47
-  },
-  {
-   "address": "0x9e8b1e51c642f4c8b87c6ba11c53d516a218afc4",
-   "label": "0x9e8b…afc4",
-   "accountValue": 7493856.08037,
-   "rank": 48
+   "address": "0x1e37a337ed460039d1b15bd3bc489de789768d5e",
+   "label": "0x1e37…8d5e",
+   "accountValue": 7892057.537963,
+   "rank": 43
   },
   {
    "address": "0xdc519874071cca5457fdf8b3c31760ac1ca16ef7",
    "label": "0xdc51…6ef7",
-   "accountValue": 7444554.480547,
-   "rank": 49
+   "accountValue": 7444554.476881,
+   "rank": 44
+  },
+  {
+   "address": "0x9e8b1e51c642f4c8b87c6ba11c53d516a218afc4",
+   "label": "0x9e8b…afc4",
+   "accountValue": 7425459.199283,
+   "rank": 45
+  },
+  {
+   "address": "0x67fcc46ed2a63971697dad2fc7bb0091fe89e51d",
+   "label": "0x67fc…e51d",
+   "accountValue": 7424581.994829,
+   "rank": 46
+  },
+  {
+   "address": "0xe187055ff406f8cdf59fbae53ec20d4ecd9b771d",
+   "label": "0xe187…771d",
+   "accountValue": 7375630.675742,
+   "rank": 47
+  },
+  {
+   "address": "0x4c3d48cbe2186beeafecc6723630ab8eda4117fc",
+   "label": "0x4c3d…17fc",
+   "accountValue": 7263842.190984,
+   "rank": 48
   },
   {
    "address": "0x6d7823cd5c3d9dcd63e6a8021b475e0c7c94b291",
    "label": "0x6d78…b291",
-   "accountValue": 7382088.290348,
+   "accountValue": 7263145.688488,
+   "rank": 49
+  },
+  {
+   "address": "0xc298efc4785f2f282838924103509156c9578a9c",
+   "label": "0xc298…8a9c",
+   "accountValue": 7188403.379737,
    "rank": 50
   }
  ]
