@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { orbitFor } from '../src/visual/layout';
+import { tagSide, orbitFor } from '../src/visual/layout';
 import { Renderer } from '../src/visual/renderer';
 import type { Whale } from '../src/types';
 
@@ -32,7 +32,7 @@ const stubCanvas = () => ({ width: 800, height: 600, clientWidth: 800, clientHei
 
 describe('Renderer', () => {
   it('anon events and unknown whales never crash; rings are capped and expire', () => {
-    const r = new Renderer(stubCanvas(), whales);
+    const r = new Renderer(stubCanvas(), whales, stubCanvas());
     r.setPrice(45000);
     r.setPace(12);
     r.setStatus('reconnecting');
@@ -48,7 +48,7 @@ describe('Renderer', () => {
 
 describe('Renderer market rain', () => {
   it('caps and expires drops', () => {
-    const r = new Renderer(stubCanvas(), whales);
+    const r = new Renderer(stubCanvas(), whales, stubCanvas());
     for (let i = 0; i < 500; i++) r.onMarketTrade(i % 2 ? 'buy' : 'sell');
     expect(r.dropCount()).toBeLessThanOrEqual(200);
     r.frame(5000);
@@ -58,12 +58,36 @@ describe('Renderer market rain', () => {
 
 describe('Renderer.orbAt', () => {
   it('finds the whale under the pointer and nothing in empty space', () => {
-    const r = new Renderer(stubCanvas(), whales);
+    const r = new Renderer(stubCanvas(), whales, stubCanvas());
     r.frame(0);
     const w = whales[4];
     const o = orbitFor(w, 50, 800, 600);
     const x = 400 + Math.cos(o.phase) * o.radius, y = 300 + Math.sin(o.phase) * o.radius;
     expect(r.orbAt(x + 2, y - 2)?.address).toBe(w.address);
     expect(r.orbAt(-50, -50)).toBeNull();
+  });
+});
+
+describe('tagSide', () => {
+  it('writes to the right of an orb, except where that would run over the price', () => {
+    expect(tagSide(100, 50, 800, 600)).toBe('right'); // far above the price
+    expect(tagSide(330, 300, 800, 600)).toBe('left'); // just left of the price
+    expect(tagSide(470, 300, 800, 600)).toBe('right'); // right of the price: already outward
+  });
+});
+
+describe('Renderer HUD', () => {
+  it('never blacks out part of the field', () => {
+    const opaque: number[][] = [];
+    const canvas = stubCanvas();
+    const ctx = new Proxy({ fillStyle: '' } as Record<string, unknown>, {
+      get: (t, k) => (k === 'fillRect' ? (...a: number[]) => { if (t.fillStyle === '#000') opaque.push(a); } : k in t ? t[k as string] : () => ({ addColorStop() {} })),
+      set: (t, k, v) => { t[k as string] = v; return true; },
+    });
+    (canvas as unknown as { getContext: () => unknown }).getContext = () => ctx;
+    const r = new Renderer(canvas, whales, stubCanvas());
+    r.setPrice(45000);
+    r.frame(0);
+    expect(opaque).toEqual([]);
   });
 });

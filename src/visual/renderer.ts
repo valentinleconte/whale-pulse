@@ -1,4 +1,4 @@
-import { orbitFor } from './layout';
+import { orbitFor, tagSide } from './layout';
 import { shortAddress } from '../engine/selectWhales';
 import { displayName, formatPosition } from './names';
 import type { SourceStatus, Whale, WhaleEvent } from '../types';
@@ -19,6 +19,7 @@ const usd = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.ro
 /** Black field, BTC price at the centre, one orb per whale, a ring for every trade. */
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
+  private fieldCtx: CanvasRenderingContext2D;
   private orbs = new Map<string, Orb>();
   private rings: Ring[] = [];
   private recent: string[] = [];
@@ -38,8 +39,10 @@ export class Renderer {
   private w = 0;
   private h = 0;
 
-  constructor(private canvas: HTMLCanvasElement, private whales: Whale[]) {
+  /** `field` is an offscreen canvas: orbs and rings leave trails there, text is drawn over a fresh copy. */
+  constructor(private canvas: HTMLCanvasElement, private whales: Whale[], private field: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
+    this.fieldCtx = field.getContext('2d')!;
     this.resize();
   }
 
@@ -49,7 +52,10 @@ export class Renderer {
     this.h = this.canvas.clientHeight;
     this.canvas.width = this.w * dpr;
     this.canvas.height = this.h * dpr;
+    this.field.width = this.canvas.width;
+    this.field.height = this.canvas.height;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.fieldCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const old = this.orbs;
     this.orbs = new Map(
       this.whales.map((wh) => {
@@ -143,7 +149,13 @@ export class Renderer {
 
   frame(t: number): void {
     this.now = t;
-    const { ctx, w, h } = this;
+    this.drawField(t);
+    this.ctx.drawImage(this.field, 0, 0, this.w, this.h);
+    this.drawText(t);
+  }
+
+  private drawField(t: number): void {
+    const { fieldCtx: ctx, w, h } = this;
     ctx.fillStyle = 'rgba(0,0,0,0.28)'; // short trails
     ctx.fillRect(0, 0, w, h);
 
@@ -191,10 +203,12 @@ export class Renderer {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  }
 
+  private drawText(t: number): void {
+    const { ctx, w, h } = this;
     // names next to whales that just made a big trade
     ctx.font = '500 11px ui-monospace, monospace';
-    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     this.tags = this.tags.filter((g) => t - g.born < TAG_LIFE_MS);
     for (const g of this.tags) {
@@ -203,16 +217,11 @@ export class Renderer {
       const p = this.posOf(o, t);
       ctx.globalAlpha = Math.min(1, 2 * (1 - (t - g.born) / TAG_LIFE_MS));
       ctx.fillStyle = g.color;
-      ctx.fillText(g.text, p.x + o.size + 8, p.y);
+      const side = tagSide(p.x, p.y, w, h);
+      ctx.textAlign = side === 'left' ? 'right' : 'left';
+      ctx.fillText(g.text, side === 'left' ? p.x - o.size - 8 : p.x + o.size + 8, p.y);
     }
     ctx.globalAlpha = 1;
-
-    // HUD: wiped solid each frame — the field's trails would otherwise ghost changing text
-    ctx.fillStyle = '#000';
-    ctx.fillRect(w / 2 - 110, h / 2 - 24, 220, 64); // price
-    ctx.fillRect(0, h - 76, 330, 76); // pace + market
-    ctx.fillRect(w - 340, h - 28 - 5 * 16, 340, 5 * 16 + 28); // recent trades
-    ctx.fillRect(w / 2 - 260, 14, 520, 42); // status + note
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -282,6 +291,5 @@ export class Renderer {
         ctx.fillText(l, bx + 12, by + 14 + i * 17);
       });
     }
-
   }
 }

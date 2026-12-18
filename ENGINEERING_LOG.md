@@ -125,3 +125,14 @@ clock is mostly waiting.
 moment* start (2 min before the densest 10-minute window — 23:04 UTC on that day) is offered for demos.
 Pause / resume shifts the playback origin by the paused span, both in the source and in the pace
 clock, so the pace doesn't jump after a pause (checked in the browser: 0 ms of day time in 2 s paused).
+
+## 9. Text that ghosted, then a fix that cut the picture
+
+**Symptom:** changing text (price, recent trades) left ghosts of its previous values. The first fix
+removed the ghosts but left black rectangles that cut through rings and whale names near the price —
+noticed while taking the README screenshot.
+**Root cause:** the field fades slowly on purpose (trails), and text was drawn on the same canvas. Wiping
+the text areas in solid black also wiped the orbs and rings under them.
+**Fix:** two layers. Orbs and rings keep their trails on an offscreen canvas; each frame copies it to the
+screen and draws the text on top, so text never leaves a trace and nothing is hidden. Names of whales just left of the price
+are written on their left (`tagSide`), so they don't run over it.

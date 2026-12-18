@@ -16,7 +16,7 @@ async function boot() {
   const { whales } = (await fetch('./data/whales.json').then((r) => r.json())) as { whales: Whale[] };
   const days = (await fetch('./data/replays/index.json').then((r) => r.json()).catch(() => [])) as ReplayIndexEntry[];
 
-  const renderer = new Renderer(canvas, whales);
+  const renderer = new Renderer(canvas, whales, document.createElement('canvas'));
   addEventListener('resize', () => renderer.resize());
   canvas.addEventListener('mousemove', (e) => canvas.classList.toggle('pointer', renderer.setHover(e.clientX, e.clientY)));
   canvas.addEventListener('mouseleave', () => renderer.setHover(-1e6, -1e6));

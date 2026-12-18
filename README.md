@@ -6,6 +6,10 @@
 
 **[▶ Open the live piece](https://valentinleconte.github.io/whale-pulse/)** · click once to start the sound
 
+<a href="https://valentinleconte.github.io/whale-pulse/?mode=replay&date=2026-12-04&speed=60&start=peak"><img src="docs/images/replay-peak.png" alt="whale-pulse replaying 4 December 2026 at 23:10 UTC: whales orbit the BTC price, green rings for buys, red rings for sells" width="860" /></a>
+
+<sub>Replay of 2026-12-04, 23:10 UTC, near the busiest moment of the day. Green = buy, red = sell, bigger ring = bigger trade. Click the image to play it.</sub>
+
 </div>
 
 ---
@@ -166,7 +170,7 @@ not static.
 - **Replay plan (2026-12-04):** silences shrunk to 2 min take the day from 142 to 28 min at 10×,
   and from 24 to 4.6 min at 60×. In the browser, pause froze the playback clock (0 ms advanced in
   2 s, transport paused) and resume carried on at 60× (60 s of day time per second).
-- **Tests:** 84 Vitest tests, including a real captured feed (`tests/fixtures/ws-trades.json`), a
+- **Tests:** 86 Vitest tests, including a real captured feed (`tests/fixtures/ws-trades.json`), a
   100-trade burst in one 16th note (capped at 8 voices, total size preserved), reconnection with
   backoff, a socket that goes silent without closing, and liquidation attribution.
 - **Independent review:** a fresh reviewer read the whole branch before release; what it found and

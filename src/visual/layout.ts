@@ -18,3 +18,8 @@ export function orbitFor(whale: Whale, total: number, w: number, h: number) {
     phase: phaseOf(whale.address),
   };
 }
+
+/** Which side of an orb its name goes: right, unless it sits just left of the central price. */
+export function tagSide(x: number, y: number, w: number, h: number): 'left' | 'right' {
+  return x < w / 2 && x > w / 2 - 330 && Math.abs(y - h / 2) < 50 ? 'left' : 'right';
+}
