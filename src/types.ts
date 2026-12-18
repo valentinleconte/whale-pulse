@@ -25,7 +25,8 @@ export interface WhaleEvent {
   px: number;
   sz: number;
   notional: number;
-  whales: string[]; // whale addresses involved, or ['anon']
+  whales: string[]; // the whale's address, or 'anon'
+  taker: boolean; // aggressive: executed at once against resting orders
   isLiquidation: boolean;
   realTime?: number; // replay with compressed silences: when it really happened
 }
@@ -49,7 +50,10 @@ export interface SourceHandlers {
   onTrade?(t: MarketTrade): void;
   /** Whales' current BTC position (signed size), by address. */
   onPositions?(p: Map<string, number>): void;
+  /** An order that moves the market: to be played. */
   onEvent(e: WhaleEvent): void;
+  /** Every order of the tracked whales, small and passive ones included: feeds the heartbeat. */
+  onFlow?(e: WhaleEvent): void;
   onBias(b: Bias): void;
   onPrice(px: number): void;
   onStatus(s: SourceStatus): void;

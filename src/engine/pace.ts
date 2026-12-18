@@ -1,4 +1,4 @@
-import { MAX_BPM, MIN_BPM, MIN_LISTEN_WINDOW_MS, PACE_WINDOW_MS } from '../config';
+import { MAX_BPM, MIN_BPM, MIN_LISTEN_WINDOW_MS, PACE_MAX_USD, PACE_MIN_USD, PACE_WINDOW_MS } from '../config';
 import type { WhaleEvent } from '../types';
 
 /** Sliding-window rate of whale activity. */
@@ -31,8 +31,11 @@ export function paceWindowMs(speed: number): number {
   return Math.max(PACE_WINDOW_MS, MIN_LISTEN_WINDOW_MS * speed);
 }
 
-/** Log curve: 0 trades/min → MIN_BPM, >= 60 trades/min → MAX_BPM. */
-export function paceToBpm(tradesPerMin: number): number {
-  const x = Math.min(Math.max(tradesPerMin, 0), 60);
-  return MIN_BPM + ((MAX_BPM - MIN_BPM) * Math.log1p(x)) / Math.log1p(60);
+/** Log scale: PACE_MIN_USD per minute or less → 0, PACE_MAX_USD or more → 1. */
+export function paceLevel(usdPerMin: number): number {
+  return Math.min(1, Math.max(0, Math.log(Math.max(usdPerMin, 1) / PACE_MIN_USD) / Math.log(PACE_MAX_USD / PACE_MIN_USD)));
+}
+
+export function paceToBpm(usdPerMin: number): number {
+  return MIN_BPM + (MAX_BPM - MIN_BPM) * paceLevel(usdPerMin);
 }

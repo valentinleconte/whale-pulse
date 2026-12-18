@@ -5,7 +5,7 @@ export interface Choice {
   start: 'day' | 'peak';
 }
 
-export interface ReplayIndexEntry { date: string; events: number; incomplete: number }
+export interface ReplayIndexEntry { date: string; orders: number; movers: number; incomplete: number }
 
 /** Reads ?mode=live|replay&date=YYYY-MM-DD&speed=10|60&start=day|peak (defaults: live, newest day, 60×, day). */
 export function readParams(search: string, days: ReplayIndexEntry[]): Choice {
@@ -22,11 +22,11 @@ export function showOverlay(el: HTMLElement, days: ReplayIndexEntry[], initial: 
   el.innerHTML = `
     <div class="card">
       <h1>whale-pulse</h1>
-      <p>The BTC trades of Hyperliquid's top traders, as sound and light.<br/>
-      The heartbeat is their pace. Green rings are buys, red are sells, white flashes are liquidations.</p>
+      <p>The BTC orders of Hyperliquid's top traders that move the market, as sound and light.<br/>
+      The heartbeat is the money they trade. Green rings are buys, red are sells, white flashes are liquidations.</p>
       <div class="row">
         <select id="mode">${opt('live', 'Live', initial.mode === 'live')}${opt('replay', 'Replay a past day', initial.mode === 'replay')}</select>
-        <select id="date">${days.map((d) => opt(d.date, `${d.date} · ${d.events} trades`, d.date === initial.date)).join('')}</select>
+        <select id="date">${days.map((d) => opt(d.date, `${d.date} · ${d.movers} big orders`, d.date === initial.date)).join('')}</select>
         <select id="speed">${opt('10', '10×', initial.speed === 10)}${opt('60', '60×', initial.speed === 60)}</select>
         <select id="start">${opt('peak', 'from the busiest moment', initial.start === 'peak')}${opt('day', 'from the start of the day', initial.start === 'day')}</select>
       </div>

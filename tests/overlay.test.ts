@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readParams } from '../src/ui/overlay';
 
-const days = [{ date: '2026-12-04', events: 3335, incomplete: 0 }];
+const days = [{ date: '2026-12-04', orders: 3335, movers: 84, incomplete: 0 }];
 describe('readParams', () => {
   it('defaults to live', () => expect(readParams('', days)).toEqual({ mode: 'live', date: '2026-12-04', speed: 60, start: 'day' }));
   it('reads a replay', () => expect(readParams('?mode=replay&date=2026-12-04&speed=10', days)).toEqual({ mode: 'replay', date: '2026-12-04', speed: 10, start: 'day' }));

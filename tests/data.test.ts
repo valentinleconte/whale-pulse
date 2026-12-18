@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { checkWhales } from '../src/engine/selectWhales';
 import { prepareReplay } from '../src/engine/replayPlan';
+import { isMover } from '../src/engine/classify';
 import type { ReplayFile } from '../src/sources/replay';
 import type { Whale } from '../src/types';
 
@@ -16,6 +17,13 @@ describe('committed data', () => {
     const known = new Set(file.roster!.map((w) => w.address));
     expect(file.events.flatMap((e) => e.whales).filter((a) => a !== 'anon' && !known.has(a))).toEqual([]);
     expect(file.roster).toHaveLength(file.meta.whales);
+  });
+  it.each(replays)('%s has orders to play, and the menu announces the right number', (f) => {
+    const file = read(`replays/${f}`) as ReplayFile;
+    const movers = file.events.filter(isMover).length;
+    expect(movers).toBeGreaterThan(0);
+    const entry = read('replays/index.json').find((d: { date: string }) => d.date === file.meta.date);
+    expect(entry).toMatchObject({ orders: file.events.length, movers, incomplete: file.meta.incomplete.length });
   });
   it('prepareReplay keeps the roster', () => {
     const file = read(`replays/${replays[0]}`) as ReplayFile;

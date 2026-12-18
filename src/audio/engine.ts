@@ -10,10 +10,10 @@ const barHz = (bpm: number) => bpm / 60 / 4;
 
 /**
  * The sound of the piece:
- * - a heartbeat on every quarter note — its tempo IS the whales' pace;
+ * - a heartbeat on every quarter note — its tempo IS the money the whales trade per minute;
  * - a drone (root + fifth + a third that turns major/minor with the whales' bias),
  *   whose filter breathes once per bar;
- * - one note per whale trade, quantized to 16th notes, at most MAX_VOICES per 16th;
+ * - one note per whale order that moves the market, quantized to 16th notes, at most MAX_VOICES per 16th;
  * - a deep hit for each liquidation;
  * - underneath, a faint rain of noise ticks: every BTC trade on the venue (live only).
  */

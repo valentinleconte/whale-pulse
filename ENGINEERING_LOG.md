@@ -40,6 +40,8 @@ to find 50 that actually trade BTC.
 
 Found by probing the real API with an active trader before writing the replay builder:
 
+*(Point 1 is wrong: the API returns the oldest fills first. See §11.)*
+
 1. **`userFillsByTime` returns the *newest* 2 000 fills of the window**, not the oldest. A very
    active account filled 2 000 times in 32 minutes. Paging therefore goes *backwards* (`endTime` =
    oldest fill − 1), and since only the 10 000 most recent fills are served at all, a busy trader's
@@ -61,6 +63,8 @@ Found by probing the real API with an active trader before writing the replay bu
 between calls. The full whale build now takes ~3 minutes.
 
 ## 5. Choosing the replay day
+
+*(The order counts below come from an incomplete download, see §11.)*
 
 BTC's daily range over the last 30 days (from `candleSnapshot`, 1d candles) peaked on
 **2026-12-04 at 22.5 %** (next: 12-03 at 14.9 %). That day's replay (final version, after §6): 2 314
@@ -178,3 +182,41 @@ minimum inner orbit. When two names collide, the older one gives way.
 the volume slider; the hidden bar was still clickable. *Root cause:* the drone isn't on the transport, the LFO's
 `1m` was converted once at creation, the key handler ignored everything typed on an input, and the bar was only
 transparent. *Fix:* small changes in `engine.ts`, `controls.ts` and `style.css`.
+
+## 11. A quarter of the replay was missing
+
+**Symptom.** A month of fills downloaded for the study (§12) contained more whale orders on 4 December than the
+published replay of that day: 954 instead of 423 for one whale, 807 instead of 510 for another.
+**Root cause.** §3 says `userFillsByTime` returns the *newest* 2 000 fills of a window. It returns the **oldest**, and I
+never checked the total against another way of counting. Paging backwards from the first page therefore asked for what came *before* it, got nothing, and
+concluded "complete": very active whales lost everything after their first 2 000 fills. The "0 incomplete" of the
+README was false, and the tests encoded the same wrong assumption.
+**Fix.** `src/sources/fillHistory.ts` pages forward, each page starting at the instant where the last one ended
+(that instant may be cut in two, so fills are deduplicated by `tid`). Its tests run against a fake API that behaves like the
+real one. The day, with the same whale list as the study, has **3 374** orders instead of 2 314.
+
+**Is a past day still reachable?** The docs give 10 000 fills per account; we were served up to
+67 000, and for one account the oldest fill available moved forward by three hours in an afternoon. So
+`historyCovers` doesn't rely on the number: it looks at the oldest fill served, and calls the day out of reach when
+that fill is younger than the day *and* the account has at least 10 000 fills. Five whales of 2026-12-04 are in that case.
+
+**The same mistake in the whale selection.** `build-whales` read one page to see if an account trades BTC: an active
+trader whose first 2 000 fills were on other coins could be refused. It now reads on until a BTC fill shows up.
+
+**Trades between two whales.** When two whales traded with each other, the second one's *whole* order was dropped, even if
+only a part of it had met the first whale, and the position of both moved in the same direction. Each whale
+now has its own order, on its own side.
+
+## 12. Small orders were noise
+
+**Symptom (listener).** *"SELL $0k"* on screen, then the right question: do the whales' small orders mean anything?
+**Finding.** No measurable push on the price under $300k, nor for passive orders of any size; +3.4 bps within 10 s for
+aggressive orders of $300k or more ([docs/study](docs/study/README.md)). 72 % of what the piece played was under $10k.
+**Fix.** `isMover` decides what is played; the heartbeat follows dollars per minute instead of a number of orders, so
+a hundred $50 orders no longer make it race. Amounts under $1k are written in full. In live, a stranger's order is
+now judged on its total, not trade by trade.
+**A first version of the study was wrong.** On the truncated download of §11, minutes with only small orders looked
+like ordinary minutes. With complete data, that result didn't hold: small orders do come when the market is moving. What holds is
+that they don't push it.
+**Side effect.** The replay had up to 74 s without a note at 60×, because tiny orders kept silences open. Gaps are now
+measured between orders of $300k or more: 11 s at most.

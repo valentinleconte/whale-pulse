@@ -42,7 +42,7 @@ describe('Renderer', () => {
     r.setPace(12);
     r.setStatus('reconnecting');
     for (let i = 0; i < 1000; i++) {
-      r.onEvent({ time: i, side: i % 2 ? 'buy' : 'sell', px: 45000, sz: 1, notional: 1e6, whales: i % 3 ? ['anon'] : ['0xunknown', whales[0].address], isLiquidation: i % 50 === 0 });
+      r.onEvent({ time: i, side: i % 2 ? 'buy' : 'sell', px: 45000, sz: 1, notional: 1e6, whales: i % 3 ? ['anon'] : ['0xunknown', whales[0].address], isLiquidation: i % 50 === 0, taker: true });
     }
     expect(() => r.frame(1000)).not.toThrow();
     expect(r.ringCount()).toBeLessThanOrEqual(300);

@@ -4,13 +4,19 @@ import type { WhaleEvent } from '../src/types';
 import type { ReplayFile } from '../src/sources/replay';
 
 const MIN = 60_000;
-const ev = (time: number): WhaleEvent => ({ time, side: 'buy', px: 1, sz: 1, notional: 1, whales: ['anon'], isLiquidation: false });
+const ev = (time: number): WhaleEvent => ({ time, side: 'buy', px: 1, sz: 1, notional: 1e6, whales: ['anon'], isLiquidation: false, taker: true });
 
 describe('compressSilences', () => {
   it('shrinks every gap longer than maxGap to maxGap and keeps the real time', () => {
     const out = compressSilences([ev(0), ev(1 * MIN), ev(100 * MIN), ev(101 * MIN)], 2 * MIN);
     expect(out.map((e) => e.time)).toEqual([0, 1 * MIN, 3 * MIN, 4 * MIN]);
     expect(out.map((e) => e.realTime)).toEqual([0, 1 * MIN, 100 * MIN, 101 * MIN]);
+  });
+  it('small orders do not keep a silence open: they are squeezed between two big ones, in order', () => {
+    const small = (t: number) => ({ ...ev(t), notional: 50 });
+    const out = compressSilences([ev(0), small(20 * MIN), small(30 * MIN), ev(40 * MIN), ev(41 * MIN)], 2 * MIN);
+    expect(out.map((e) => e.time)).toEqual([0, 1 * MIN, 1.5 * MIN, 2 * MIN, 3 * MIN]);
+    expect(out[1].realTime).toBe(20 * MIN);
   });
   it('leaves short gaps untouched and does not mutate its input', () => {
     const input = [ev(0), ev(30_000)];

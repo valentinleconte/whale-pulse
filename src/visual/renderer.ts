@@ -1,6 +1,8 @@
 import { collides, hudLayout, orbitFor, placeTag } from './layout';
+import { magnitude } from '../engine/classify';
+import { paceLevel } from '../engine/pace';
 import { shortAddress } from '../engine/selectWhales';
-import { displayName, formatPosition } from './names';
+import { displayName, formatPosition, usd } from './names';
 import type { SourceStatus, Whale, WhaleEvent } from '../types';
 
 const BUY = '#3ddc97';
@@ -8,15 +10,12 @@ const SELL = '#ff5c7a';
 const LIQ = '#ffffff';
 const RING_LIFE_MS = 1500;
 const MAX_RINGS = 300;
-const TAG_MIN_NOTIONAL = 250_000; // big trades get the whale's name next to its orb
 const TAG_LIFE_MS = 2500;
 
 interface Ring { x: number; y: number; born: number; maxR: number; color: string; width: number }
 interface Orb { whale: Whale; radius: number; speed: number; size: number; phase: number; flash: number; color: string }
 
-const usd = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1e3)}k`);
-
-/** Black field, BTC price at the centre, one orb per whale, a ring for every trade. */
+/** Black field, BTC price at the centre, one orb per whale, a ring for every order that moves the market. */
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private fieldCtx: CanvasRenderingContext2D;
@@ -83,8 +82,8 @@ export class Renderer {
 
   onEvent(e: WhaleEvent): void {
     const color = e.isLiquidation ? LIQ : e.side === 'buy' ? BUY : SELL;
-    const mag = Math.min(1, Math.max(0, (Math.log10(Math.max(e.notional, 1)) - 4) / 4));
-    const ring = { born: this.now, maxR: 20 + 160 * mag, color, width: 1 + 3 * mag };
+    const mag = magnitude(e.notional);
+    const ring = { born: this.now, maxR: 60 + 120 * mag, color, width: 1.5 + 2.5 * mag };
     if (e.isLiquidation) this.liqFlash = this.now;
     let placed = false;
     for (const addr of e.whales) {
@@ -106,7 +105,7 @@ export class Renderer {
     const first = e.whales[0];
     const firstOrb = this.orbs.get(first);
     const who = first === 'anon' ? 'anon' : firstOrb ? displayName(firstOrb.whale) : shortAddress(first);
-    if (firstOrb && e.notional >= TAG_MIN_NOTIONAL) {
+    if (firstOrb) {
       this.tags = [...this.tags.filter((t) => t.addr !== first), { addr: first, born: this.now, text: `${who} · ${e.side} ${usd(e.notional)}`, color }].slice(-6);
     }
     this.recent.unshift(`${e.isLiquidation ? 'LIQ ' : ''}${e.side === 'buy' ? 'BUY ' : 'SELL'} ${usd(e.notional).padStart(7)}  ${who}`);
@@ -148,7 +147,7 @@ export class Renderer {
   setMarketPace(tradesPerMin: number): void { this.marketPace = tradesPerMin; }
   dropCount(): number { return this.drops.length; }
   setPrice(px: number): void { this.price = px; }
-  setPace(tradesPerMin: number): void { this.pace = tradesPerMin; }
+  setPace(usdPerMin: number): void { this.pace = usdPerMin; }
   setStatus(s: SourceStatus): void { this.status = s; }
   /** A small persistent caption (e.g. "replay incomplete for 3 whales"). */
   setNote(text: string): void { this.note = text; }
@@ -244,7 +243,7 @@ export class Renderer {
 
     const hud = hudLayout(w, h);
     ctx.textAlign = 'left';
-    ctx.fillText(`PACE  ${this.pace.toFixed(0)} whale trades / min`, 24, hud.paceBottom - 12);
+    ctx.fillText(`PACE  whales trade ${usd(this.pace)} / min`, 24, hud.paceBottom - 12);
     if (this.marketPace) {
       ctx.fillStyle = 'rgba(255,255,255,0.25)';
       ctx.fillText(`market  ${this.marketPace.toFixed(0)} BTC trades / min`, 24, hud.paceBottom - 30);
@@ -252,7 +251,7 @@ export class Renderer {
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fillRect(24, hud.paceBottom, 160, 3);
     ctx.fillStyle = BUY;
-    ctx.fillRect(24, hud.paceBottom, 160 * Math.min(1, Math.log1p(this.pace) / Math.log1p(60)), 3);
+    ctx.fillRect(24, hud.paceBottom, 160 * paceLevel(this.pace), 3);
 
     ctx.textAlign = 'right';
     this.recent.slice(0, hud.recentCount).forEach((line, i) => {

@@ -20,6 +20,12 @@ export function displayName(w: Whale): string {
   return w.label.includes('…') ? nicknameFor(w.address) : w.label;
 }
 
+/** Short dollars. Under $1k the exact amount: "$0k" reads like a bug. */
+export function usd(n: number): string {
+  if (n >= 999_500) return `$${(n / 1e6).toFixed(1)}M`;
+  return n >= 999.5 ? `$${Math.round(n / 1e3)}k` : `$${Math.round(n)}`;
+}
+
 export function formatPosition(szi: number | undefined): string {
   if (szi === undefined) return 'BTC position unknown';
   if (szi === 0) return 'flat on BTC';

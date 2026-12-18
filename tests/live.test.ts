@@ -44,7 +44,7 @@ const start = () => {
 };
 const trades = (data: object[]) => FakeWS.last.onmessage!({ data: JSON.stringify({ channel: 'trades', data }) });
 let nextTid = 1000; // every real trade has its own tid
-const tr = (o: object) => ({ coin: 'BTC', side: 'B', px: '45000', sz: '1', time: 1, hash: 'h', tid: nextTid++, users: [X, X], ...o });
+const tr = (o: object) => ({ coin: 'BTC', side: 'B', px: '45000', sz: '10', time: 1, hash: 'h', tid: nextTid++, users: [X, X], ...o });
 
 describe('live source', () => {
   it('subscribes to BTC trades on open', () => {
@@ -98,7 +98,7 @@ describe('live source', () => {
   });
 
   it('flags a liquidation when a position vanishes near its liquidation price', async () => {
-    positions[W1] = chState('2', '44800');
+    positions[W1] = chState('20', '44800');
     const { r } = start();
     FakeWS.last.onopen!();
     await vi.advanceTimersByTimeAsync(0);
@@ -107,7 +107,7 @@ describe('live source', () => {
     await vi.advanceTimersByTimeAsync(BIAS_POLL_MS);
     const liq = r.events.filter((e) => e.isLiquidation);
     expect(liq).toHaveLength(1);
-    expect(liq[0]).toMatchObject({ side: 'sell', whales: [W1], sz: 2 });
+    expect(liq[0]).toMatchObject({ side: 'sell', whales: [W1], sz: 20 });
   });
 
   it('does not flag a normal close far from the liquidation price', async () => {
@@ -146,7 +146,7 @@ describe('live batching', () => {
     FakeWS.last.onopen!();
     trades([tr({ users: [W1, X], tid: 1 }), tr({ users: [W1, '0x' + '3'.repeat(40)], tid: 2 }), tr({ users: [W1, '0x' + '4'.repeat(40)], tid: 3 })]);
     expect(r.events).toHaveLength(1);
-    expect(r.events[0].sz).toBe(3);
+    expect(r.events[0].sz).toBe(30);
   });
 });
 
@@ -169,14 +169,14 @@ describe('reconnection snapshot', () => {
     const { h, r } = rec();
     const market: number[] = [];
     const src = createLiveSource(whales, { WebSocketCtor: FakeWS as unknown as typeof WebSocket, fetchFn, now: () => Date.now() });
-    src.start({ ...h, onTrade: (t) => market.push(t.notional) });
+    src.start({ ...h, onTrade: () => market.push(r.prices.at(-1)!) });
     FakeWS.last.onopen!();
-    const heard = [tr({ users: [W1, X], px: '100' }), tr({ px: '101' })];
+    const heard = [tr({ users: [W1, X], px: '100', sz: '5000' }), tr({ px: '101' })];
     trades(heard);
     FakeWS.last.close();
     await vi.advanceTimersByTimeAsync(nextBackoffMs(0));
     FakeWS.last.onopen!();
-    trades([...heard, tr({ users: [W1, X], px: '102' })]); // Hyperliquid re-sends the last trades on subscribe
+    trades([...heard, tr({ users: [W1, X], px: '102', sz: '5000' })]); // Hyperliquid re-sends the last trades on subscribe
     expect(r.events.map((e) => e.px)).toEqual([100, 102]);
     expect(r.prices).toEqual([100, 101, 102]);
     expect(market).toEqual([100, 101, 102]);
@@ -209,5 +209,22 @@ describe('positions', () => {
     await vi.advanceTimersByTimeAsync(BIAS_POLL_MS);
     expect(seen).toHaveLength(2);
     expect(seen.at(-1)!.get(W1)).toBe(2);
+  });
+});
+
+describe('live — what is played and what is only counted', () => {
+  it('plays the orders that move the market, and counts every whale order in the flow', () => {
+    const { h, r } = rec();
+    const flow: WhaleEvent[] = [];
+    createLiveSource(whales, { WebSocketCtor: FakeWS as unknown as typeof WebSocket, fetchFn, now: () => Date.now() }).start({ ...h, onFlow: (e) => flow.push(e) });
+    FakeWS.last.onopen!();
+    trades([
+      tr({ users: [W1, X], sz: '1', time: 1 }), // too small
+      tr({ users: [X, W1], time: 2 }), // passive
+      tr({ users: [W1, X], time: 3 }), // aggressive, $450k
+      tr({ users: [X, X], sz: '30', time: 4 }), // a stranger, $1.35M
+    ]);
+    expect(r.events.map((e) => [e.time, e.whales[0]])).toEqual([[3, W1], [4, 'anon']]);
+    expect(flow.map((e) => e.time)).toEqual([1, 2, 3]); // the heartbeat is the 50 whales', not strangers'
   });
 });

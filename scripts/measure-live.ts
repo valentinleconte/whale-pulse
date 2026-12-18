@@ -1,7 +1,7 @@
 /** Listens to the live feed for N minutes and reports what whale-pulse would have played. Usage: npx tsx scripts/measure-live.ts 3 */
 import { readFileSync } from 'node:fs';
 import { HL_WS_URL } from '../src/config';
-import { classifyTrade } from '../src/engine/classify';
+import { isMover, ordersIn } from '../src/engine/classify';
 import type { WhaleEvent, WsTrade } from '../src/types';
 
 const minutes = Number(process.argv[2] ?? 3);
@@ -14,14 +14,16 @@ ws.onopen = () => ws.send(JSON.stringify({ method: 'subscribe', subscription: { 
 ws.onmessage = (m) => {
   const msg = JSON.parse(String(m.data));
   if (msg.channel !== 'trades') return;
-  for (const t of msg.data as WsTrade[]) { all++; const e = classifyTrade(t, set); if (e) kept.push(e); }
+  const trades = msg.data as WsTrade[];
+  all += trades.length;
+  kept.push(...ordersIn(trades, set));
 };
 setTimeout(() => {
   const named = kept.filter((e) => e.whales[0] !== 'anon');
+  const movers = kept.filter(isMover);
   console.log(JSON.stringify({
-    minutes, btcTrades: all, whaleEvents: kept.length, perMin: +(kept.length / minutes).toFixed(1),
-    named: named.length, anon: kept.length - named.length, distinctWhales: new Set(named.flatMap((e) => e.whales)).size,
-    notionalUsd: Math.round(kept.reduce((s, e) => s + e.notional, 0)),
+    minutes, btcTrades: all, whaleOrders: named.length, whaleUsdPerMin: Math.round(named.reduce((s, e) => s + e.notional, 0) / minutes),
+    played: movers.length, playedAnon: movers.filter((e) => e.whales[0] === 'anon').length, distinctWhales: new Set(named.flatMap((e) => e.whales)).size,
   }));
   process.exit(0);
 }, minutes * 60_000);

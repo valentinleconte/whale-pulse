@@ -8,6 +8,7 @@ import { loadJson } from './sources/loadJson';
 import { readParams, showError, showOverlay, type Choice, type ReplayIndexEntry } from './ui/overlay';
 import { showControls } from './ui/controls';
 import { busiestStart, prepareReplay } from './engine/replayPlan';
+import { isMover } from './engine/classify';
 import { REPLAY_MAX_GAP_MS } from './config';
 import type { EventSource, Whale } from './types';
 
@@ -68,7 +69,7 @@ async function start(c: Choice, whales: Whale[], renderer: Renderer) {
   if (raw) {
     if (raw.meta.incomplete.length) renderer.setNote(`history incomplete for ${raw.meta.incomplete.length} of ${raw.meta.whales} whales on this day`);
     // play from the busiest moment if asked, with long silences shrunk to REPLAY_MAX_GAP_MS
-    const file = prepareReplay(raw, { from: c.start === 'peak' ? busiestStart(raw.events) : undefined, maxGapMs: REPLAY_MAX_GAP_MS });
+    const file = prepareReplay(raw, { from: c.start === 'peak' ? busiestStart(raw.events.filter(isMover)) : undefined, maxGapMs: REPLAY_MAX_GAP_MS });
     source = createReplaySource(file, c.speed);
     // pace is counted on the playback timeline (silences compressed), the day's pace played faster
     let t0 = Date.now();
@@ -87,13 +88,15 @@ async function start(c: Choice, whales: Whale[], renderer: Renderer) {
   const dropThrottle = new TickThrottle(20);
   source.start({
     onTrade: (t) => {
-      market.push({ ...t, time: Date.now(), px: 0, sz: 0, whales: [], isLiquidation: false });
+      market.push({ ...t, time: Date.now(), px: 0, sz: 0, whales: [], isLiquidation: false, taker: true });
       audio.tick(t);
       if (dropThrottle.allow(performance.now())) renderer.onMarketTrade(t.side);
     },
-    onEvent: (e) => {
+    onFlow: (e) => {
       if (e.realTime) renderer.setClock(new Date(e.realTime).toISOString().slice(11, 16) + ' UTC');
       pace.push(e);
+    },
+    onEvent: (e) => {
       audio.play(e);
       renderer.onEvent(e);
     },
@@ -121,9 +124,9 @@ async function start(c: Choice, whales: Whale[], renderer: Renderer) {
   if (import.meta.env.DEV) Object.assign(window, { __whalePulse: { audio, pace, clock, renderer, whales } });
 
   setInterval(() => {
-    const tpm = pace.tradesPerMin(clock());
-    audio.setPace(paceToBpm(tpm));
-    renderer.setPace(tpm);
+    const usdPerMin = pace.notionalPerMin(clock());
+    audio.setPace(paceToBpm(usdPerMin));
+    renderer.setPace(usdPerMin);
     renderer.setMarketPace(market.tradesPerMin(Date.now()));
   }, 1000);
 }

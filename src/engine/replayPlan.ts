@@ -1,23 +1,30 @@
+import { MOVER_MIN_NOTIONAL } from '../config';
 import type { WhaleEvent } from '../types';
 import type { ReplayFile } from '../sources/replay';
 
 const MIN = 60_000;
 
 /**
- * A whale day is mostly silence (2026-12-04: 18.5 h of its 23.6 h are gaps > 10 min). Shrink every
- * gap longer than `maxGapMs` to exactly `maxGapMs` on the playback timeline. `time` becomes the
- * playback time; `realTime` keeps when it really happened.
+ * A whale day is mostly silence. Every gap longer than `maxGapMs` between two big orders (aggressive or
+ * not, >= MOVER_MIN_NOTIONAL) is played as exactly `maxGapMs`; the smaller orders in it only feed the
+ * heartbeat, so they are squeezed along, in proportion. `time` becomes the playback time; `realTime`
+ * keeps when it really happened.
  */
 export function compressSilences(events: WhaleEvent[], maxGapMs: number): WhaleEvent[] {
-  let shift = 0;
-  return events.map((e, i) => {
-    const real = e.realTime ?? e.time;
-    if (i > 0) {
-      const prevReal = events[i - 1].realTime ?? events[i - 1].time;
-      shift += Math.max(0, real - prevReal - maxGapMs);
+  const real = (e: WhaleEvent) => e.realTime ?? e.time;
+  const out: WhaleEvent[] = [];
+  let from = 0; // last order that keeps its place: a big one, or the first of the day
+  for (let i = 0; i < events.length; i++) {
+    if (i === 0) { out.push({ ...events[0], realTime: real(events[0]) }); continue; }
+    if (events[i].notional < MOVER_MIN_NOTIONAL && i < events.length - 1) continue;
+    const gap = real(events[i]) - real(events[from]);
+    const scale = gap > maxGapMs ? maxGapMs / gap : 1;
+    for (let k = from + 1; k <= i; k++) {
+      out.push({ ...events[k], realTime: real(events[k]), time: out[from].time + (real(events[k]) - real(events[from])) * scale });
     }
-    return { ...e, realTime: real, time: real - shift };
-  });
+    from = i;
+  }
+  return out;
 }
 
 /** Real time 2 minutes before the densest 10-minute window of the day (never before the first event). */

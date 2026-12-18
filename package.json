@@ -11,7 +11,8 @@
     "test": "vitest run",
     "whales": "tsx scripts/build-whales.ts",
     "replay": "tsx scripts/build-replay.ts",
-    "capture": "tsx scripts/capture-fixture.ts"
+    "capture": "tsx scripts/capture-fixture.ts",
+    "study": "tsx scripts/study.ts"
   },
   "author": "",
   "license": "MIT",

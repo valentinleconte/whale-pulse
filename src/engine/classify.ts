@@ -1,48 +1,49 @@
-import { ANON_MIN_NOTIONAL } from '../config';
+import { ANON_MIN_NOTIONAL, LOUDEST_NOTIONAL, MOVER_MIN_NOTIONAL } from '../config';
 import type { WhaleEvent, WsTrade } from '../types';
 
+const isAnon = (e: WhaleEvent) => e.whales[0] === 'anon';
+
 /**
- * Side: the whale's own side when one whale is involved, else the aggressor's.
- * Keeps a BTC trade if a tracked whale is on either side, or if it is big enough
- * (>= ANON_MIN_NOTIONAL) to count as an anonymous whale. Returns null otherwise.
- * `whaleSet` must hold lower-case addresses.
+ * Trades of one feed message → orders. One aggressive order that sweeps several resting ones shows up
+ * as several trades with the same timestamp: they are added up (size summed, VWAP price).
+ * Kept: every order of a tracked whale, aggressive or passive, on the whale's own side; and a
+ * stranger's aggressive order when it reaches ANON_MIN_NOTIONAL. `whaleSet` holds lower-case addresses.
  */
-export function classifyTrade(t: WsTrade, whaleSet: ReadonlySet<string>): WhaleEvent | null {
-  const px = Number(t.px);
-  const sz = Number(t.sz);
-  const notional = px * sz;
-  const [buyer, seller] = t.users.map((u) => u.toLowerCase());
-  const involved = [...new Set([buyer, seller])].filter((u) => whaleSet.has(u));
-  if (involved.length === 0 && !(notional >= ANON_MIN_NOTIONAL)) return null;
-  // The feed's `side` is the aggressor's. When exactly one side is a whale, use the whale's own side.
-  let side: WhaleEvent['side'] = t.side === 'B' ? 'buy' : 'sell';
-  if (involved.length === 1) side = involved[0] === buyer ? 'buy' : 'sell';
-  return {
-    time: t.time,
-    side,
-    px,
-    sz,
-    notional,
-    whales: involved.length ? involved : ['anon'],
-    isLiquidation: false,
-  };
+export function ordersIn(trades: WsTrade[], whaleSet: ReadonlySet<string>): WhaleEvent[] {
+  const orders = new Map<string, WhaleEvent>();
+  for (const t of trades) {
+    const px = Number(t.px);
+    const sz = Number(t.sz);
+    const [buyer, seller] = t.users.map((u) => u.toLowerCase());
+    const aggressor = t.side === 'B' ? buyer : seller; // the feed's `side` is the aggressor's
+    for (const user of new Set([buyer, seller])) {
+      const taker = user === aggressor;
+      if (!taker && !whaleSet.has(user)) continue;
+      const k = `${t.time}|${user}|${taker}`;
+      const o = orders.get(k);
+      if (o) {
+        o.sz += sz;
+        o.notional += px * sz;
+        o.px = o.notional / o.sz;
+        continue;
+      }
+      const side = taker === (t.side === 'B') ? 'buy' : 'sell';
+      orders.set(k, { time: t.time, side, px, sz, notional: px * sz, whales: [whaleSet.has(user) ? user : 'anon'], isLiquidation: false, taker });
+    }
+  }
+  return [...orders.values()].filter((e) => !isAnon(e) || e.notional >= ANON_MIN_NOTIONAL);
 }
 
 /**
- * One aggressive order that sweeps several resting orders shows up as several trades with the same
- * timestamp. Merge those (same time, side and whales) into one event: size and notional summed,
- * price = VWAP. Liquidation if any part was.
+ * Is this an order that moves the market? Measured (docs/study): only aggressive orders of
+ * MOVER_MIN_NOTIONAL or more push the price. Only these become a note and a ring.
  */
-export function mergeBatch(events: WhaleEvent[]): WhaleEvent[] {
-  const out = new Map<string, WhaleEvent>();
-  for (const e of events) {
-    const k = `${e.time}|${e.side}|${[...e.whales].sort().join(',')}`;
-    const m = out.get(k);
-    if (!m) { out.set(k, { ...e, whales: [...e.whales] }); continue; }
-    m.sz += e.sz;
-    m.notional += e.notional;
-    m.px = m.notional / m.sz;
-    m.isLiquidation ||= e.isLiquidation;
-  }
-  return [...out.values()];
+export function isMover(e: WhaleEvent): boolean {
+  return e.taker && e.notional >= (isAnon(e) ? ANON_MIN_NOTIONAL : MOVER_MIN_NOTIONAL);
+}
+
+/** Size of a played order, 0 (just big enough) … 1 (LOUDEST_NOTIONAL and up), log scale. */
+export function magnitude(notional: number): number {
+  const m = Math.log(Math.max(notional, 1) / MOVER_MIN_NOTIONAL) / Math.log(LOUDEST_NOTIONAL / MOVER_MIN_NOTIONAL);
+  return Math.min(1, Math.max(0, m));
 }

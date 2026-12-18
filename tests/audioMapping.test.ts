@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { eventToNote, biasToScale, quantizeBurst, noteToMidi, MAJOR_PENTA, MINOR_PENTA, DORIAN } from '../src/audio/mapping';
 import type { WhaleEvent } from '../src/types';
 
-const ev = (o: Partial<WhaleEvent>): WhaleEvent => ({ time: 0, side: 'buy', px: 45000, sz: 1, notional: 45_000, whales: ['anon'], isLiquidation: false, ...o });
+const ev = (o: Partial<WhaleEvent>): WhaleEvent => ({ time: 0, side: 'buy', px: 45000, sz: 1, notional: 45_000, whales: ['anon'], isLiquidation: false, taker: true, ...o });
 
 describe('eventToNote', () => {
   it('buy note is higher than sell note for the same size and price', () => {
@@ -13,7 +13,7 @@ describe('eventToNote', () => {
     }
   });
   it('bigger notional → higher velocity and a lower octave, velocity within [0.2, 1]', () => {
-    const small = eventToNote(ev({ notional: 20_000 }), MAJOR_PENTA);
+    const small = eventToNote(ev({ notional: 400_000 }), MAJOR_PENTA);
     const big = eventToNote(ev({ notional: 50_000_000 }), MAJOR_PENTA);
     expect(big.velocity).toBeGreaterThan(small.velocity);
     expect(noteToMidi(big.note)).toBeLessThan(noteToMidi(small.note));

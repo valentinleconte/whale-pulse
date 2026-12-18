@@ -1,8 +1,8 @@
 import { BIAS_POLL_MS, HL_WS_URL } from '../config';
-import { classifyTrade, mergeBatch } from '../engine/classify';
+import { isMover, ordersIn } from '../engine/classify';
 import { computeBias } from '../engine/bias';
 import { postInfo, type ClearinghouseState } from './hlInfo';
-import type { EventSource, SourceHandlers, Whale, WsTrade } from '../types';
+import type { EventSource, SourceHandlers, Whale, WhaleEvent, WsTrade } from '../types';
 
 export function nextBackoffMs(attempt: number): number {
   return Math.min(1000 * 2 ** attempt, 30_000);
@@ -68,16 +68,18 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
       lastMessageAt = now();
       const msg = JSON.parse(String(m.data));
       if (msg.channel !== 'trades') return;
-      const kept = [];
+      const fresh: WsTrade[] = [];
       for (const t of msg.data as WsTrade[]) {
         if (!isNew(t.tid)) continue;
         lastPx = Number(t.px);
         h.onPrice(lastPx);
         h.onTrade?.({ time: t.time, side: t.side === 'B' ? 'buy' : 'sell', notional: lastPx * Number(t.sz) });
-        const e = classifyTrade(t, whaleSet);
-        if (e) kept.push(e);
+        fresh.push(t);
       }
-      mergeBatch(kept).forEach(h.onEvent);
+      for (const e of ordersIn(fresh, whaleSet)) {
+        if (e.whales[0] !== 'anon') h.onFlow?.(e);
+        if (isMover(e)) h.onEvent(e);
+      }
     };
     ws.onerror = () => ws?.close();
     ws.onclose = reconnect;
@@ -104,7 +106,8 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
       const before = prev.get(addr);
       if (before && !pos && before.liqPx && lastPx && Math.abs(lastPx - before.liqPx) / before.liqPx <= LIQ_PROXIMITY) {
         const sz = Math.abs(before.szi);
-        h.onEvent({ time: now(), side: before.szi > 0 ? 'sell' : 'buy', px: lastPx, sz, notional: sz * lastPx, whales: [addr], isLiquidation: true });
+        const e: WhaleEvent = { time: now(), side: before.szi > 0 ? 'sell' : 'buy', px: lastPx, sz, notional: sz * lastPx, whales: [addr], isLiquidation: true, taker: true };
+        if (isMover(e)) h.onEvent(e);
       }
       if (pos) prev.set(addr, pos); else prev.delete(addr);
     }

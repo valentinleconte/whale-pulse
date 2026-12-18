@@ -1,4 +1,5 @@
 import { MAX_VOICES } from '../config';
+import { magnitude } from '../engine/classify';
 import type { WhaleEvent } from '../types';
 
 /** Pitch classes, ascending within one octave. */
@@ -12,20 +13,17 @@ export const noteToMidi = (n: string) => {
   return (Number(m[2]) + 1) * 12 + PC[m[1]];
 };
 
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-const mag = (notional: number) => clamp01((Math.log10(Math.max(notional, 1)) - 4) / 4); // $10k → 0, $100M → 1
-
 /**
  * Buy → upper half of the scale, sell → lower half (the degree follows the price, so the melody
  * moves with BTC). Bigger trade → lower octave, louder. Liquidation → percussion.
  */
 export function eventToNote(e: WhaleEvent, scale: string[]): { note: string; velocity: number; kind: 'melodic' | 'perc' } {
-  const m = mag(e.notional);
-  const octave = 5 - Math.round(m * 3); // 5 (small) … 2 (huge)
+  const m = magnitude(e.notional);
+  const octave = 5 - Math.round(m * 3); // 5 ($300k) … 2 ($10M and up)
   const half = Math.ceil(scale.length / 2);
   const pool = e.side === 'buy' ? scale.slice(scale.length - half) : scale.slice(0, scale.length - half);
   const pc = pool[Math.floor(Math.abs(e.px)) % pool.length];
-  return { note: `${pc}${octave}`, velocity: 0.2 + 0.8 * m, kind: e.isLiquidation ? 'perc' : 'melodic' };
+  return { note: `${pc}${octave}`, velocity: 0.35 + 0.65 * m, kind: e.isLiquidation ? 'perc' : 'melodic' };
 }
 
 export function biasToScale(ratio: number): string[] {

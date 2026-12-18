@@ -1,8 +1,10 @@
 import { computeBias } from '../engine/bias';
+import { isMover } from '../engine/classify';
 import type { EventSource, Whale, WhaleEvent } from '../types';
 
 export interface ReplayFile {
   meta: { date: string; startTime: number; endTime: number; whales: number; incomplete: string[] };
+  /** Every order of the whales; `isMover` picks the ones that are played. */
   events: WhaleEvent[];
   /** The whales as they were when the file was built: whales.json changes every week, a recorded day doesn't. */
   roster?: Whale[];
@@ -51,7 +53,8 @@ export function createReplaySource(file: ReplayFile, speed: number, deps: { now?
         let px = 0;
         while (i < file.events.length && file.events[i].time <= simTime) {
           const e = file.events[i++];
-          h.onEvent(e);
+          h.onFlow?.(e);
+          if (isMover(e)) h.onEvent(e);
           px = e.px;
           for (const w of e.whales) net.set(w, (net.get(w) ?? 0) + (e.side === 'buy' ? e.sz : -e.sz));
         }

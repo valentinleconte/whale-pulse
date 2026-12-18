@@ -2,11 +2,11 @@
 import { writeFileSync } from 'node:fs';
 import { HL_LEADERBOARD_URL, MAX_MONTHLY_TURNOVER, MIN_ACCOUNT_VALUE, WHALE_COUNT } from '../src/config';
 import { candidates, checkWhales, selectWhales, type LeaderboardRow } from '../src/engine/selectWhales';
+import { fillPages, type Post } from '../src/sources/fillHistory';
 import { postInfo } from '../src/sources/hlInfo';
-import type { Fill } from '../src/engine/fills';
 
 const DAY = 86_400_000;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const post: Post = (body) => postInfo(body, fetch, { retries: 6, baseDelayMs: 5000 });
 
 const { leaderboardRows } = (await (await fetch(HL_LEADERBOARD_URL)).json()) as { leaderboardRows: LeaderboardRow[] };
 const pool = candidates(leaderboardRows);
@@ -17,12 +17,15 @@ let found = 0;
 for (const r of pool) {
   if (found >= WHALE_COUNT) break;
   const addr = r.ethAddress.toLowerCase();
-  const fills = await postInfo<Fill[]>({ type: 'userFillsByTime', user: addr, startTime: Date.now() - 30 * DAY, aggregateByTime: true });
-  const n = fills.filter((f) => f.coin === 'BTC').length;
+  let n = 0;
+  // Pages come oldest first: read on until a BTC fill shows up (fillPages paces itself, see §4 of the log).
+  for await (const page of fillPages(post, addr, Date.now() - 30 * DAY, undefined, undefined, { aggregateByTime: true })) {
+    n = page.filter((f) => f.coin === 'BTC').length;
+    if (n > 0) break;
+  }
   counts.set(addr, n);
   if (n > 0) found++;
   process.stdout.write(`\rchecked ${counts.size}, kept ${found}`);
-  await sleep(1500); // userFillsByTime weighs up to ~120 of the 1200/min budget
 }
 
 const whales = selectWhales(pool, counts, WHALE_COUNT);
