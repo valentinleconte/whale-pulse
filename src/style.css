@@ -1,5 +1,5 @@
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #e8e8e8; font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; }
-#stage { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#stage { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; }
 #overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(6px); }
 .card { max-width: 460px; padding: 32px; text-align: center; }
 .card h1 { font-weight: 200; font-size: 44px; letter-spacing: 0.04em; margin: 0 0 12px; }
@@ -10,8 +10,7 @@ button { background: #3ddc97; color: #000; border: 0; padding: 12px 28px; font-w
 button:hover { filter: brightness(1.1); }
 small { display: block; margin-top: 18px; color: #666; }
 #controls { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: rgba(12, 12, 12, 0.75); border: 1px solid #222; border-radius: 10px; transition: opacity 0.6s; z-index: 2; }
-#controls.idle { opacity: 0; }
-#controls:hover { opacity: 1; }
+#controls.idle { opacity: 0; pointer-events: none; } /* an invisible button must not be clickable */
 #controls button { background: transparent; color: #ddd; border: 1px solid #333; padding: 4px 10px; font-weight: 500; min-width: 40px; }
 #controls button:hover { border-color: #666; filter: none; }
 #controls input[type='range'] { width: 110px; accent-color: #3ddc97; }

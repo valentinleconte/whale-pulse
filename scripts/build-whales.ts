@@ -1,7 +1,7 @@
 /** Builds public/data/whales.json from Hyperliquid's public leaderboard. Usage: npm run whales */
 import { writeFileSync } from 'node:fs';
 import { HL_LEADERBOARD_URL, MAX_MONTHLY_TURNOVER, MIN_ACCOUNT_VALUE, WHALE_COUNT } from '../src/config';
-import { candidates, selectWhales, type LeaderboardRow } from '../src/engine/selectWhales';
+import { candidates, checkWhales, selectWhales, type LeaderboardRow } from '../src/engine/selectWhales';
 import { postInfo } from '../src/sources/hlInfo';
 import type { Fill } from '../src/engine/fills';
 
@@ -26,6 +26,8 @@ for (const r of pool) {
 }
 
 const whales = selectWhales(pool, counts, WHALE_COUNT);
+const problems = checkWhales(whales);
+if (problems.length) throw new Error(`whales.json left untouched: ${problems.join('; ')}`);
 writeFileSync(
   'public/data/whales.json',
   JSON.stringify({

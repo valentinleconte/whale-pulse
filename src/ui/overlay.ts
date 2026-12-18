@@ -56,3 +56,13 @@ export function showOverlay(el: HTMLElement, days: ReplayIndexEntry[], initial: 
     onStart(c);
   });
 }
+
+/** Says plainly what didn't load, with one button to get out of it. */
+export function showError(el: HTMLElement, message: string, action: string, onAction: () => void): void {
+  el.innerHTML = '<div class="card" role="alert"><h1>whale-pulse</h1><p></p><button></button></div>';
+  el.querySelector('p')!.textContent = message;
+  const b = el.querySelector('button')!;
+  b.textContent = action;
+  b.addEventListener('click', onAction);
+  el.style.display = '';
+}

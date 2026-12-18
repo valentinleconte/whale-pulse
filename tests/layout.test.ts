@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { tagSide, orbitFor } from '../src/visual/layout';
+import { collides, hudLayout, orbitFor, placeTag } from '../src/visual/layout';
 import { Renderer } from '../src/visual/renderer';
 import type { Whale } from '../src/types';
 
@@ -13,6 +13,11 @@ describe('orbitFor', () => {
   });
   it('radii stay inside min(w,h)/2', () => {
     for (const w of whales) expect(orbitFor(w, 50, 1600, 900).radius).toBeLessThanOrEqual(450);
+  });
+  it('keeps every orbit clear of the price on a phone', () => {
+    const r = whales.map((w) => orbitFor(w, 50, 390, 844).radius);
+    expect(Math.min(...r)).toBeGreaterThanOrEqual(80);
+    expect(Math.max(...r)).toBeLessThanOrEqual(195);
   });
   it('same address → same phase', () => {
     expect(orbitFor(whale(3, '0xabc'), 50, 800, 800).phase).toBe(orbitFor(whale(7, '0xabc'), 50, 800, 800).phase);
@@ -68,11 +73,57 @@ describe('Renderer.orbAt', () => {
   });
 });
 
-describe('tagSide', () => {
-  it('writes to the right of an orb, except where that would run over the price', () => {
-    expect(tagSide(100, 50, 800, 600)).toBe('right'); // far above the price
-    expect(tagSide(330, 300, 800, 600)).toBe('left'); // just left of the price
-    expect(tagSide(470, 300, 800, 600)).toBe('right'); // right of the price: already outward
+describe('placeTag', () => {
+  const overPrice = (t: { x: number; y: number }, tw: number, w: number, h: number) =>
+    t.x < w / 2 + 80 && t.x + tw > w / 2 - 80 && Math.abs(t.y - (h / 2 + 8)) < 36;
+  it('writes to the right of an orb when there is room', () => {
+    expect(placeTag(100, 50, 12, 200, 800, 600)).toEqual({ x: 112, y: 50 });
+  });
+  it('writes to the left when the right side would run over the price', () => {
+    expect(placeTag(310, 300, 12, 200, 800, 600)).toEqual({ x: 98, y: 300 });
+  });
+  it('stays on screen and off the price everywhere on a phone', () => {
+    const [w, h, tw] = [390, 844, 205];
+    for (let x = 0; x <= w; x += 5) {
+      for (let y = 240; y <= 604; y += 4) {
+        const t = placeTag(x, y, 12, tw, w, h);
+        expect(t.x).toBeGreaterThanOrEqual(8);
+        expect(t.x + tw).toBeLessThanOrEqual(w - 8);
+        expect(overPrice(t, tw, w, h)).toBe(false);
+      }
+    }
+  });
+});
+
+describe('collides', () => {
+  it('is true when two names would be written over each other', () => {
+    const placed = [{ x: 100, y: 50, w: 200 }];
+    expect(collides({ x: 250, y: 55, w: 100 }, placed)).toBe(true);
+    expect(collides({ x: 250, y: 70, w: 100 }, placed)).toBe(false); // another line
+    expect(collides({ x: 310, y: 50, w: 100 }, placed)).toBe(false); // next to it
+  });
+});
+
+describe('hudLayout', () => {
+  it('keeps the trade list bottom-right on a wide screen', () => {
+    expect(hudLayout(1280, 800)).toMatchObject({ recentY: 772, recentStep: -16, recentCount: 5, paceBottom: 772 });
+  });
+  it('on a phone, moves the trade list to the top and the gauge above the control bar', () => {
+    const l = hudLayout(390, 844);
+    expect(l.recentStep).toBeGreaterThan(0);
+    expect(l.recentY).toBeGreaterThan(46 + 10); // under the status line and the note
+    expect(l.recentY + l.recentStep * l.recentCount).toBeLessThan(844 / 2 - 195); // above the orbits
+    expect(l.paceBottom).toBeLessThan(844 - 70); // the bar takes the bottom ~65 px
+  });
+});
+
+describe('Renderer.setWhales', () => {
+  it('shows the whales of the day being replayed', () => {
+    const r = new Renderer(stubCanvas(), whales.slice(0, 10), stubCanvas());
+    r.setWhales(whales);
+    r.frame(0);
+    const o = orbitFor(whales[40], 50, 800, 600);
+    expect(r.orbAt(400 + Math.cos(o.phase) * o.radius, 300 + Math.sin(o.phase) * o.radius)?.address).toBe(whales[40].address);
   });
 });
 

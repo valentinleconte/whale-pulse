@@ -32,7 +32,7 @@ measured, every surprise written up in the [engineering log](ENGINEERING_LOG.md)
 
 | Data | Sound | Image |
 |---|---|---|
-| **Pace** — whale trades per minute (60 s sliding window) | A heartbeat: its tempo goes from 50 bpm (silence) to 140 bpm (≥ 60 trades/min), log curve | Pace gauge, bottom-left |
+| **Pace** — whale trades per minute (60 s sliding window; in a fast replay, at least 10 s of listening — `MIN_LISTEN_WINDOW_MS`) | A heartbeat: its tempo goes from 50 bpm (silence) to 140 bpm (≥ 60 trades/min), log curve | Pace gauge, bottom-left |
 | A whale **buys** | A note from the upper half of the scale | Its orb flashes, a **green** ring |
 | A whale **sells** | A note from the lower half | A **red** ring |
 | Trade **size** | Bigger = lower octave, louder | Bigger ring |
@@ -79,7 +79,9 @@ So a whale is a leaderboard account with:
 
 Plus any single trade ≥ $1 M (`ANON_MIN_NOTIONAL`), whoever made it. The list lives in
 [`public/data/whales.json`](public/data/whales.json) with the criteria and date it was built, and a
-GitHub Action rebuilds it every Monday.
+GitHub Action is scheduled to rebuild it every Monday: it runs the tests (which refuse a short or malformed
+list), commits, then redeploys the site. Each replay file carries the whale list of the day it was built, so a
+refresh doesn't change past replays.
 
 > The leaderboard endpoint (`stats-data.hyperliquid.xyz`) is what Hyperliquid's own site uses, but
 > it isn't part of the documented API — if it changes, `npm run whales` is the one thing that breaks.
@@ -170,7 +172,12 @@ not static.
 - **Replay plan (2026-12-04):** silences shrunk to 2 min take the day from 142 to 28 min at 10×,
   and from 24 to 4.6 min at 60×. In the browser, pause froze the playback clock (0 ms advanced in
   2 s, transport paused) and resume carried on at 60× (60 s of day time per second).
-- **Tests:** 86 Vitest tests, including a real captured feed (`tests/fixtures/ws-trades.json`), a
+- **Heartbeat in a 60× replay:** with the 60 s window, one minute of the day passes every second, so the
+  target tempo jumped by more than 20 bpm in 54 % of seconds. With at least 10 s of listening in the
+  window, 1.4 % (at 10×: 9 % → 5.4 %), and it still climbs to 136 bpm.
+- **Reconnection:** on the real feed, closing the socket once re-sent 28 trades already heard
+  (120 received, 92 distinct); 92 were played.
+- **Tests:** 108 Vitest tests, including a real captured feed (`tests/fixtures/ws-trades.json`), a
   100-trade burst in one 16th note (capped at 8 voices, total size preserved), reconnection with
   backoff, a socket that goes silent without closing, and liquidation attribution.
 - **Independent review:** a fresh reviewer read the whole branch before release; what it found and
@@ -178,6 +185,11 @@ not static.
 
 ## Limits
 
+- **A few whales carry the replay.** On 2026-12-04, 4 whales make 72 % of the 2 314 events. The day has
+  no liquidation, and no anonymous ≥ $1 M trade can appear: the file only holds the 50 whales' own fills.
+- **The replayed whales were chosen with hindsight.** The list was built on 2026-12-17 from accounts
+  that are big and profitable *then*, and applied to 4 December. It shows what today's winners did that
+  day, not who looked like a whale at the time.
 - **Live liquidations are inferred.** The trade feed doesn't flag liquidations, so live mode calls
   it a liquidation when a whale's BTC position disappears between two 60-second polls while the
   price is within 1 % of its last-known liquidation price. Replay uses the exact flag from the
@@ -225,3 +237,7 @@ public/data/    whales.json · replays/
 docs/           design spec and implementation plan
 communication/  pitch
 ```
+
+## License
+
+[MIT](LICENSE) for the code. Market data belongs to its source and follows Hyperliquid's own terms.

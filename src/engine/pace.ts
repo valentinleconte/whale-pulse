@@ -1,4 +1,4 @@
-import { MAX_BPM, MIN_BPM, PACE_WINDOW_MS } from '../config';
+import { MAX_BPM, MIN_BPM, MIN_LISTEN_WINDOW_MS, PACE_WINDOW_MS } from '../config';
 import type { WhaleEvent } from '../types';
 
 /** Sliding-window rate of whale activity. */
@@ -24,6 +24,11 @@ export class PaceMeter {
   notionalPerMin(now: number): number {
     return (this.live(now).reduce((s, e) => s + e.notional, 0) * 60_000) / this.windowMs;
   }
+}
+
+/** Pace window on the source's clock, for a source played at `speed`× (live = 1). */
+export function paceWindowMs(speed: number): number {
+  return Math.max(PACE_WINDOW_MS, MIN_LISTEN_WINDOW_MS * speed);
 }
 
 /** Log curve: 0 trades/min → MIN_BPM, >= 60 trades/min → MAX_BPM. */

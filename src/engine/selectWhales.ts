@@ -42,3 +42,17 @@ export function selectWhales(rows: LeaderboardRow[], btcFillCounts: Map<string, 
       rank: i + 1,
     }));
 }
+
+/** What is wrong with a whale list (empty = fine). Guards the unattended weekly refresh. */
+export function checkWhales(whales: Whale[], n = WHALE_COUNT): string[] {
+  const problems: string[] = [];
+  if (whales.length !== n) problems.push(`${whales.length} whales instead of ${n}`);
+  const seen = new Set<string>();
+  for (const w of whales) {
+    if (!/^0x[0-9a-f]{40}$/.test(w.address)) problems.push(`bad address ${w.address}`);
+    if (seen.has(w.address)) problems.push(`duplicate ${w.address}`);
+    if (!(w.accountValue >= MIN_ACCOUNT_VALUE)) problems.push(`bad account value for ${w.address}`);
+    seen.add(w.address);
+  }
+  return problems;
+}

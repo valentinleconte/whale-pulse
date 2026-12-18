@@ -34,7 +34,7 @@ for (const w of whales) {
 }
 
 const events = fillsToEvents(byWhale);
-const file: ReplayFile = { meta: { date, startTime, endTime, whales: whales.length, incomplete }, events };
+const file: ReplayFile = { meta: { date, startTime, endTime, whales: whales.length, incomplete }, events, roster: whales };
 writeFileSync(`public/data/replays/${date}.json`, JSON.stringify(file));
 
 const indexPath = 'public/data/replays/index.json';

@@ -2,6 +2,8 @@
 export const WHALE_COUNT = 50;
 export const ANON_MIN_NOTIONAL = 1_000_000; // USD
 export const PACE_WINDOW_MS = 60_000;
+/** In a fast replay the pace window also covers at least this much listening, or the tempo jumps every second. */
+export const MIN_LISTEN_WINDOW_MS = 10_000;
 export const MIN_BPM = 50;
 export const MAX_BPM = 140;
 export const BIAS_POLL_MS = 60_000;

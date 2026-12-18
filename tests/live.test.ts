@@ -43,7 +43,8 @@ const start = () => {
   return { r, src };
 };
 const trades = (data: object[]) => FakeWS.last.onmessage!({ data: JSON.stringify({ channel: 'trades', data }) });
-const tr = (o: object) => ({ coin: 'BTC', side: 'B', px: '45000', sz: '1', time: 1, hash: 'h', tid: 1, users: [X, X], ...o });
+let nextTid = 1000; // every real trade has its own tid
+const tr = (o: object) => ({ coin: 'BTC', side: 'B', px: '45000', sz: '1', time: 1, hash: 'h', tid: nextTid++, users: [X, X], ...o });
 
 describe('live source', () => {
   it('subscribes to BTC trades on open', () => {
@@ -160,5 +161,53 @@ describe('market texture feed', () => {
     expect(market).toHaveLength(2);
     expect(market[0]).toMatchObject({ side: 'buy', notional: 200 });
     expect(market[1].side).toBe('sell');
+  });
+});
+
+describe('reconnection snapshot', () => {
+  it('plays only the trades missed while disconnected, not those already heard', async () => {
+    const { h, r } = rec();
+    const market: number[] = [];
+    const src = createLiveSource(whales, { WebSocketCtor: FakeWS as unknown as typeof WebSocket, fetchFn, now: () => Date.now() });
+    src.start({ ...h, onTrade: (t) => market.push(t.notional) });
+    FakeWS.last.onopen!();
+    const heard = [tr({ users: [W1, X], px: '100' }), tr({ px: '101' })];
+    trades(heard);
+    FakeWS.last.close();
+    await vi.advanceTimersByTimeAsync(nextBackoffMs(0));
+    FakeWS.last.onopen!();
+    trades([...heard, tr({ users: [W1, X], px: '102' })]); // Hyperliquid re-sends the last trades on subscribe
+    expect(r.events.map((e) => e.px)).toEqual([100, 102]);
+    expect(r.prices).toEqual([100, 101, 102]);
+    expect(market).toEqual([100, 101, 102]);
+  });
+});
+
+describe('positions', () => {
+  const watch = () => {
+    const { h } = rec();
+    const seen: Map<string, number>[] = [];
+    createLiveSource(whales, { WebSocketCtor: FakeWS as unknown as typeof WebSocket, fetchFn, now: () => Date.now() }).start({ ...h, onPositions: (p) => seen.push(p) });
+    return seen;
+  };
+  it('leaves out a whale whose position could not be read, instead of calling it flat', async () => {
+    positions = {}; // the API answers without a usable state
+    const seen = watch();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(seen.at(-1)!.has(W1)).toBe(false);
+  });
+  it('reports 0 for a whale that really has no BTC position', async () => {
+    const seen = watch();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(seen.at(-1)!.get(W1)).toBe(0);
+  });
+  it('keeps the last known position when a later poll fails', async () => {
+    positions[W1] = chState('2');
+    const seen = watch();
+    await vi.advanceTimersByTimeAsync(0);
+    positions = {};
+    await vi.advanceTimersByTimeAsync(BIAS_POLL_MS);
+    expect(seen).toHaveLength(2);
+    expect(seen.at(-1)!.get(W1)).toBe(2);
   });
 });

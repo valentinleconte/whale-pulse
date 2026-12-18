@@ -1,10 +1,11 @@
 import { AudioEngine } from './audio/engine';
-import { PaceMeter, paceToBpm } from './engine/pace';
+import { PaceMeter, paceToBpm, paceWindowMs } from './engine/pace';
 import { TickThrottle } from './audio/texture';
 import { createLiveSource } from './sources/live';
 import { createReplaySource, replayStart, type ReplayFile } from './sources/replay';
 import { Renderer } from './visual/renderer';
-import { readParams, showOverlay, type Choice, type ReplayIndexEntry } from './ui/overlay';
+import { loadJson } from './sources/loadJson';
+import { readParams, showError, showOverlay, type Choice, type ReplayIndexEntry } from './ui/overlay';
 import { showControls } from './ui/controls';
 import { busiestStart, prepareReplay } from './engine/replayPlan';
 import { REPLAY_MAX_GAP_MS } from './config';
@@ -13,8 +14,15 @@ import type { EventSource, Whale } from './types';
 async function boot() {
   const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
   const overlay = document.querySelector<HTMLElement>('#overlay')!;
-  const { whales } = (await fetch('./data/whales.json').then((r) => r.json())) as { whales: Whale[] };
-  const days = (await fetch('./data/replays/index.json').then((r) => r.json()).catch(() => [])) as ReplayIndexEntry[];
+  let whales: Whale[];
+  try {
+    whales = (await loadJson<{ whales: Whale[] }>('./data/whales.json')).whales;
+  } catch (err) {
+    console.error(err);
+    showError(overlay, "The list of whales didn't load. Check your connection and try again.", 'Try again', () => location.reload());
+    return;
+  }
+  const days = await loadJson<ReplayIndexEntry[]>('./data/replays/index.json').catch(() => []); // no replays: live still works
 
   const renderer = new Renderer(canvas, whales, document.createElement('canvas'));
   addEventListener('resize', () => renderer.resize());
@@ -26,19 +34,38 @@ async function boot() {
   };
   requestAnimationFrame(loop);
 
-  showOverlay(overlay, days, readParams(location.search, days), (c) => start(c, whales, renderer));
+  const menu = () => {
+    overlay.style.display = '';
+    showOverlay(overlay, days, readParams(location.search, days), (c) => {
+      start(c, whales, renderer).catch((err) => {
+        console.error(err);
+        const what = c.mode === 'replay' ? `The replay of ${c.date} didn't load.` : "The live piece didn't start.";
+        showError(overlay, `${what} Check your connection and try again.`, 'Back to the menu', menu);
+      });
+    });
+  };
+  menu();
 }
 
 async function start(c: Choice, whales: Whale[], renderer: Renderer) {
   const audio = new AudioEngine();
-  await audio.start();
+  await audio.start(); // first: browsers only allow sound right after the click
+  let raw: ReplayFile | undefined;
+  if (c.mode === 'replay') {
+    try {
+      raw = await loadJson<ReplayFile>(`./data/replays/${c.date}.json`);
+    } catch (err) {
+      audio.dispose(); // or the heartbeat would go on behind the error message
+      throw err;
+    }
+    renderer.setWhales(raw.roster ?? whales);
+  }
 
   let source: EventSource;
   // pace is measured on the source's own clock: wall time in live, simulated time in replay
   let clock = () => Date.now();
   let replayPause: (p: boolean) => void = () => {};
-  if (c.mode === 'replay') {
-    const raw = (await fetch(`./data/replays/${c.date}.json`).then((r) => r.json())) as ReplayFile;
+  if (raw) {
     if (raw.meta.incomplete.length) renderer.setNote(`history incomplete for ${raw.meta.incomplete.length} of ${raw.meta.whales} whales on this day`);
     // play from the busiest moment if asked, with long silences shrunk to REPLAY_MAX_GAP_MS
     const file = prepareReplay(raw, { from: c.start === 'peak' ? busiestStart(raw.events) : undefined, maxGapMs: REPLAY_MAX_GAP_MS });
@@ -55,7 +82,7 @@ async function start(c: Choice, whales: Whale[], renderer: Renderer) {
     source = createLiveSource(whales);
   }
 
-  const pace = new PaceMeter();
+  const pace = new PaceMeter(paceWindowMs(c.mode === 'replay' ? c.speed : 1));
   const market = new PaceMeter();
   const dropThrottle = new TickThrottle(20);
   source.start({

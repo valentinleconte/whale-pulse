@@ -135,4 +135,46 @@ noticed while taking the README screenshot.
 the text areas in solid black also wiped the orbs and rings under them.
 **Fix:** two layers. Orbs and rings keep their trails on an offscreen canvas; each frame copies it to the
 screen and draws the text on top, so text never leaves a trace and nothing is hidden. Names of whales just left of the price
-are written on their left (`tagSide`), so they don't run over it.
+are written on their left (`tagSide`, now `placeTag`), so they don't run over it.
+
+## 10. What a technical audit caught
+
+**The weekly refresh would never have reached the site.**
+*Symptom:* none yet, the workflow had not run; found by reading it. *Root cause:* GitHub starts no workflow
+for a push made with `GITHUB_TOKEN`, so the refresh would commit a list that is never deployed. It also
+committed without checking. *Fix:* the job runs the tests, then starts `deploy.yml` itself
+(`workflow_dispatch` is the documented exception). `checkWhales` refuses a short, duplicated or malformed list.
+
+**Trades heard twice after a reconnection.**
+*Symptom:* after a dropped socket, the last trades played again. *Root cause:* Hyperliquid re-sends the
+last 30 trades on every subscription. *Fix:* trade ids (`tid`) already played are skipped; trades missed
+while disconnected are still played.
+
+**A failed download left a blank page.**
+*Symptom:* no `whales.json` → black page; no replay file → "CONNECTING…" forever. *Root cause:* nobody
+handled the rejected `fetch`, and a 404 wasn't treated as an error. *Fix:* `loadJson` rejects anything but a
+good file, and the page says what didn't load, with a button to retry.
+
+**"Flat on BTC" for a whale we knew nothing about.**
+*Symptom:* with the positions API down, every hover card said *flat*. *Root cause:* a missing position
+defaulted to 0. *Fix:* only whales read at least once are reported; the others say *BTC position unknown*.
+
+**A heartbeat that jumped every second at 60×.**
+*Symptom:* the target tempo moved by more than 20 bpm in 54 % of seconds. *Root cause:* the 60 s window is in
+the day's time: at 60× it is one second of listening. *Fix:* the window covers at least 10 s of listening
+(`MIN_LISTEN_WINDOW_MS`) → 1.4 %.
+
+**A replay that depended on this week's whales.**
+*Symptom:* a list rebuilt one day later had lost 4 of the 50 whales, and 7 of the 2 314 events had no orb.
+*Root cause:* the replay was drawn with the current `whales.json`. *Fix:* each replay file carries its own `roster`.
+
+**Phones.**
+*Symptom:* at 390×844 the bottom texts overlapped, names were cut at the edge, inner orbs ran over the price.
+*Root cause:* a layout designed for wide screens only. *Fix:* `hudLayout` and `placeTag` (pure, tested), and a
+minimum inner orbit. When two names collide, the older one gives way.
+
+**Pause and controls.**
+*Symptom:* the drone kept playing on pause; its filter didn't follow the tempo; `M` did nothing after touching
+the volume slider; the hidden bar was still clickable. *Root cause:* the drone isn't on the transport, the LFO's
+`1m` was converted once at creation, the key handler ignored everything typed on an input, and the bar was only
+transparent. *Fix:* small changes in `engine.ts`, `controls.ts` and `style.css`.

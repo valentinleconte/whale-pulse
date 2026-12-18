@@ -1,9 +1,11 @@
 import { computeBias } from '../engine/bias';
-import type { EventSource, WhaleEvent } from '../types';
+import type { EventSource, Whale, WhaleEvent } from '../types';
 
 export interface ReplayFile {
   meta: { date: string; startTime: number; endTime: number; whales: number; incomplete: string[] };
   events: WhaleEvent[];
+  /** The whales as they were when the file was built: whales.json changes every week, a recorded day doesn't. */
+  roster?: Whale[];
 }
 
 const TICK_MS = 50;

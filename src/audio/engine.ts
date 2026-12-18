@@ -4,6 +4,10 @@ import { biasToScale, DORIAN, eventToNote, quantizeBurst } from './mapping';
 import { TickThrottle, tickVelocity } from './texture';
 import type { Bias, MarketTrade, WhaleEvent } from '../types';
 
+const DRONE_LEVEL = 0.12;
+/** One 4-beat bar per cycle. */
+const barHz = (bpm: number) => bpm / 60 / 4;
+
 /**
  * The sound of the piece:
  * - a heartbeat on every quarter note — its tempo IS the whales' pace;
@@ -21,6 +25,8 @@ export class AudioEngine {
   private perc!: Tone.MembraneSynth;
   private third!: Tone.FatOscillator;
   private rain!: { buy: Tone.NoiseSynth; sell: Tone.NoiseSynth; panner: Tone.Panner };
+  private droneGain!: Tone.Gain;
+  private lfo!: Tone.LFO;
   private throttle = new TickThrottle(14);
   private transport = Tone.getTransport();
 
@@ -31,11 +37,11 @@ export class AudioEngine {
 
     // drone
     const droneFilter = new Tone.Filter(300, 'lowpass').connect(reverb);
-    const droneGain = new Tone.Gain(0.12).connect(droneFilter);
+    const droneGain = (this.droneGain = new Tone.Gain(DRONE_LEVEL)).connect(droneFilter);
     const root = new Tone.FatOscillator('C2', 'sawtooth', 20).connect(droneGain).start();
     const fifth = new Tone.FatOscillator('G2', 'sawtooth', 20).connect(droneGain).start();
     this.third = new Tone.FatOscillator('Eb3', 'triangle', 10).connect(droneGain).start();
-    const lfo = new Tone.LFO({ frequency: '1m', min: 180, max: 900 }).connect(droneFilter.frequency).start();
+    const lfo = (this.lfo = new Tone.LFO({ frequency: barHz(MIN_BPM), min: 180, max: 900 }).connect(droneFilter.frequency).start());
 
     // trades
     this.keys = new Tone.PolySynth(Tone.Synth, {
@@ -80,15 +86,17 @@ export class AudioEngine {
     Tone.getDestination().mute = m;
   }
 
-  /** Freezes the beat and the drone's breathing; already-ringing notes fade out naturally. */
+  /** Stops the beat and fades the drone out; already-ringing notes fade out naturally. */
   setPaused(p: boolean): void {
     if (p) this.transport.pause();
     else this.transport.start();
+    this.droneGain.gain.rampTo(p ? 0 : DRONE_LEVEL, 0.4);
     this.buffer = [];
   }
 
   setPace(bpm: number): void {
     this.transport.bpm.rampTo(bpm, 2);
+    this.lfo.frequency.rampTo(barHz(bpm), 2);
   }
 
   setBias(b: Bias): void {

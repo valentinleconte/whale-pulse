@@ -1,4 +1,4 @@
-import { orbitFor, tagSide } from './layout';
+import { collides, hudLayout, orbitFor, placeTag } from './layout';
 import { shortAddress } from '../engine/selectWhales';
 import { displayName, formatPosition } from './names';
 import type { SourceStatus, Whale, WhaleEvent } from '../types';
@@ -64,6 +64,12 @@ export class Renderer {
         return [wh.address, { whale: wh, radius: o.radius, speed: o.angularSpeed, size: o.size, phase: o.phase, flash: prev?.flash ?? -1e9, color: prev?.color ?? BUY }];
       }),
     );
+  }
+
+  /** A replay brings the whale list of its own day. */
+  setWhales(whales: Whale[]): void {
+    this.whales = whales;
+    this.resize();
   }
 
   ringCount(): number {
@@ -209,17 +215,21 @@ export class Renderer {
     const { ctx, w, h } = this;
     // names next to whales that just made a big trade
     ctx.font = '500 11px ui-monospace, monospace';
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     this.tags = this.tags.filter((g) => t - g.born < TAG_LIFE_MS);
-    for (const g of this.tags) {
+    const placed: { x: number; y: number; w: number }[] = [];
+    for (const g of [...this.tags].reverse()) { // newest first: an older name gives way
       const o = this.orbs.get(g.addr);
       if (!o) continue;
       const p = this.posOf(o, t);
       ctx.globalAlpha = Math.min(1, 2 * (1 - (t - g.born) / TAG_LIFE_MS));
       ctx.fillStyle = g.color;
-      const side = tagSide(p.x, p.y, w, h);
-      ctx.textAlign = side === 'left' ? 'right' : 'left';
-      ctx.fillText(g.text, side === 'left' ? p.x - o.size - 8 : p.x + o.size + 8, p.y);
+      const textW = ctx.measureText(g.text).width;
+      const at = { ...placeTag(p.x, p.y, o.size + 8, textW, w, h), w: textW };
+      if (collides(at, placed)) continue;
+      placed.push(at);
+      ctx.fillText(g.text, at.x, at.y);
     }
     ctx.globalAlpha = 1;
 
@@ -232,21 +242,22 @@ export class Renderer {
     ctx.fillStyle = 'rgba(255,255,255,0.4)';
     ctx.fillText('BTC-PERP · HYPERLIQUID', w / 2, h / 2 + 30);
 
+    const hud = hudLayout(w, h);
     ctx.textAlign = 'left';
-    ctx.fillText(`PACE  ${this.pace.toFixed(0)} whale trades / min`, 24, h - 40);
+    ctx.fillText(`PACE  ${this.pace.toFixed(0)} whale trades / min`, 24, hud.paceBottom - 12);
     if (this.marketPace) {
       ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      ctx.fillText(`market  ${this.marketPace.toFixed(0)} BTC trades / min`, 24, h - 58);
+      ctx.fillText(`market  ${this.marketPace.toFixed(0)} BTC trades / min`, 24, hud.paceBottom - 30);
     }
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.fillRect(24, h - 28, 160, 3);
+    ctx.fillRect(24, hud.paceBottom, 160, 3);
     ctx.fillStyle = BUY;
-    ctx.fillRect(24, h - 28, 160 * Math.min(1, Math.log1p(this.pace) / Math.log1p(60)), 3);
+    ctx.fillRect(24, hud.paceBottom, 160 * Math.min(1, Math.log1p(this.pace) / Math.log1p(60)), 3);
 
     ctx.textAlign = 'right';
-    this.recent.forEach((line, i) => {
+    this.recent.slice(0, hud.recentCount).forEach((line, i) => {
       ctx.fillStyle = `rgba(255,255,255,${0.55 - i * 0.1})`;
-      ctx.fillText(line, w - 24, h - 28 - i * 16);
+      ctx.fillText(line, w - 24, hud.recentY + i * hud.recentStep);
     });
 
     ctx.textAlign = 'center';
@@ -260,8 +271,8 @@ export class Renderer {
           : this.status === 'ended'
             ? 'REPLAY ENDED — open the menu to choose another'
             : `${this.status.toUpperCase()}…`;
-    if (top) ctx.fillText(top, w / 2, 28);
-    if (this.note) ctx.fillText(this.note, w / 2, 46);
+    if (top) ctx.fillText(top, w / 2, 28, w - 16);
+    if (this.note) ctx.fillText(this.note, w / 2, 46, w - 16);
 
     // hover card, drawn last so it sits above everything
     ctx.textAlign = 'left';

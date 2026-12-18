@@ -40,5 +40,5 @@ export function busiestStart(events: WhaleEvent[], windowMs = 10 * MIN): number 
 export function prepareReplay(file: ReplayFile, { from, maxGapMs }: { from?: number; maxGapMs: number }): ReplayFile {
   const kept = from === undefined ? file.events : file.events.filter((e) => e.time >= from);
   const events = compressSilences(kept, maxGapMs);
-  return { meta: { ...file.meta, startTime: events[0]?.time ?? file.meta.startTime }, events };
+  return { ...file, meta: { ...file.meta, startTime: events[0]?.time ?? file.meta.startTime }, events };
 }

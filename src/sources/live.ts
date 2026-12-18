@@ -18,6 +18,7 @@ interface Pos { szi: number; entryPx: number; liqPx: number | null }
 
 const POLL_BATCH = 10;
 const STALE_MS = 30_000; // BTC trades arrive several times a second; 30 s of silence = dead socket
+const SEEN_TRADES = 2000; // far more than the 30 trades Hyperliquid re-sends on each subscription
 const LIQ_PROXIMITY = 0.01; // within 1% of the last-known liquidation price
 
 /** Live BTC whale activity from Hyperliquid's public WebSocket + periodic position polls. */
@@ -37,6 +38,16 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
   let watchdog: ReturnType<typeof setInterval> | undefined;
   let lastMessageAt = 0;
   const prev = new Map<string, Pos>();
+  const polled = new Set<string>(); // whales whose position was read at least once
+  const seen = new Set<number>(); // trade ids already played, oldest first
+
+  /** True the first time a trade id shows up. */
+  function isNew(tid: number): boolean {
+    if (seen.has(tid)) return false;
+    seen.add(tid);
+    if (seen.size > SEEN_TRADES) seen.delete(seen.values().next().value!);
+    return true;
+  }
 
   function reconnect() {
     if (stopped) return;
@@ -59,6 +70,7 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
       if (msg.channel !== 'trades') return;
       const kept = [];
       for (const t of msg.data as WsTrade[]) {
+        if (!isNew(t.tid)) continue;
         lastPx = Number(t.px);
         h.onPrice(lastPx);
         h.onTrade?.({ time: t.time, side: t.side === 'B' ? 'buy' : 'sell', notional: lastPx * Number(t.sz) });
@@ -88,6 +100,7 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
     }
     if (stopped) return;
     for (const [addr, pos] of current) {
+      polled.add(addr);
       const before = prev.get(addr);
       if (before && !pos && before.liqPx && lastPx && Math.abs(lastPx - before.liqPx) / before.liqPx <= LIQ_PROXIMITY) {
         const sz = Math.abs(before.szi);
@@ -95,7 +108,7 @@ export function createLiveSource(whales: Whale[], deps: Deps = {}): EventSource 
       }
       if (pos) prev.set(addr, pos); else prev.delete(addr);
     }
-    h.onPositions?.(new Map(whales.map((w) => [w.address, prev.get(w.address)?.szi ?? 0])));
+    h.onPositions?.(new Map([...polled].map((a) => [a, prev.get(a)?.szi ?? 0])));
     h.onBias(computeBias([...prev.values()].map((p) => ({ szi: p.szi, px: lastPx || p.entryPx }))));
   }
 

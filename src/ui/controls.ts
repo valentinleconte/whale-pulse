@@ -42,7 +42,7 @@ export function showControls(el: HTMLElement, h: ControlHandlers): void {
   $<HTMLInputElement>('c-vol')!.addEventListener('input', (e) => setVolume(Number((e.target as HTMLInputElement).value)));
   $('c-menu')!.addEventListener('click', h.onMenu);
   addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement && e.key !== 'Escape') return;
+    if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return; // the slider moves itself
     if (e.code === 'Space') { e.preventDefault(); setPause(!paused); }
     else if (e.key === 'm' || e.key === 'M') setMute(!muted);
     else if (e.key === 'ArrowUp') setVolume(volume + 0.1);
@@ -58,6 +58,7 @@ export function showControls(el: HTMLElement, h: ControlHandlers): void {
     idle = setTimeout(() => el.classList.add('idle'), 2500);
   };
   addEventListener('mousemove', wake);
+  addEventListener('pointerdown', wake); // touch screens have no mouse to move
   addEventListener('keydown', wake);
   el.style.display = '';
   wake();

@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # to start the deploy
 
 jobs:
   refresh:
@@ -19,7 +20,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run whales
-      - name: Commit if changed
+      - run: npm test # a bad list must not reach the site
+      - name: Commit and deploy if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet public/data/whales.json; then echo "no change"; exit 0; fi
           git config user.name "github-actions[bot]"
@@ -27,3 +31,5 @@ jobs:
           git add public/data/whales.json
           git commit -m "data: weekly whale list refresh"
           git push
+          # a push made with GITHUB_TOKEN never triggers other workflows: start the deploy by hand
+          gh workflow run deploy.yml --ref main
